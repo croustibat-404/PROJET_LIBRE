@@ -122,15 +122,45 @@ def creer_utilisateur(donnees, mot_de_passe):
     finally:
         conn.close()
         
+def verifier_identifiants(donnees, mot_de_passe):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT id, password_hash FROM users WHERE email = ? AND password_hash = ?", (donnees['email'], mot_de_passe))
+        result = cursor.fetchone()
+        if result:
+            user_id, password_hash = result
+            generate_password_hash(mot_de_passe)
+            if hmac.compare_digest(password_hash, generate_password_hash(mot_de_passe)):
+                return user_id
+            else:
+                sortie = False
+                return None
+        else:
+            return None
+            
+    finally:
+        conn.close()       
 
 @app.route("/")
 def accueil():
     return render_template("index.html")
 
 
-@app.route("/connexion")
+@app.route("/connexion", methods=["GET", "POST"])
 def login():
-    return render_template("connexion.html")
+    if request.method == "GET":
+        return render_template("connexion.html")
+    donnees = {cle: request.form.get(cle, "").strip()
+            for cle in ("email", "password")}
+    donnees["email"] = donnees["email"].lower()
+    user_id = verifier_identifiants(donnees, donnees["password"])
+    if user_id is not None:
+        session["user_id"] = user_id
+        flash("Connexion réussie !")
+        return redirect(url_for("accueil"))
+    else:
+        flash("Identifiant ou mot de passe incorrect.", "error")
+        return render_template("connexion.html"), 401
 
 
 @app.route("/inscription", methods=["GET", "POST"])
