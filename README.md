@@ -83,3 +83,10 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
   pip freeze | Out-File -Encoding utf8 requirements.txt   # PowerShell
   pip freeze > requirements.txt                           # macOS / Linux / cmd
   ```
+
+## Comptes démos
+- Des comptes démos sont présents :
+- camille.martin@exemple.com
+- lucas.bernard@example.com
+- emma.dubois@example.com
+- Leur mdp sont : demo12345
