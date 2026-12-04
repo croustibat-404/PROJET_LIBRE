@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import (Flask, abort, flash, redirect, render_template,
 request, session, url_for)
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
 BDD_PATH = BASE_DIR / "bdd" / "bdd.db"
@@ -122,24 +122,22 @@ def creer_utilisateur(donnees, mot_de_passe):
     finally:
         conn.close()
         
-def verifier_identifiants(donnees, mot_de_passe):
+# Hash factice : on fait le même calcul même si l'e-mail n'existe pas, pour que le temps
+# de réponse ne révèle pas quelles adresses sont inscrites.
+DUMMY_HASH = generate_password_hash("dummy")
+
+def verifier_identifiants(email, mot_de_passe):
+    """Retourne l'id du client si l'e-mail et le mot de passe sont bons, sinon None."""
     conn, cursor = ouvrir_bdd()
     try:
-        cursor.execute("SELECT id, password_hash FROM users WHERE email = ? AND password_hash = ?", (donnees['email'], mot_de_passe))
-        result = cursor.fetchone()
-        if result:
-            user_id, password_hash = result
-            generate_password_hash(mot_de_passe)
-            if hmac.compare_digest(password_hash, generate_password_hash(mot_de_passe)):
-                return user_id
-            else:
-                sortie = False
-                return None
-        else:
-            return None
-            
+        cursor.execute("SELECT id, password_hash FROM users WHERE email = ?", (email,))
+        ligne = cursor.fetchone()
     finally:
-        conn.close()       
+        conn.close()
+    mot_de_passe_ok = check_password_hash(ligne[1] if ligne else DUMMY_HASH, mot_de_passe)
+    if ligne and mot_de_passe_ok:
+        return ligne[0]
+    return None
 
 @app.route("/")
 def accueil():
@@ -150,17 +148,23 @@ def accueil():
 def login():
     if request.method == "GET":
         return render_template("connexion.html")
-    donnees = {cle: request.form.get(cle, "").strip()
-            for cle in ("email", "password")}
-    donnees["email"] = donnees["email"].lower()
-    user_id = verifier_identifiants(donnees, donnees["password"])
-    if user_id is not None:
-        session["user_id"] = user_id
-        flash("Connexion réussie !")
-        return redirect(url_for("accueil"))
-    else:
+    email = request.form.get("email", "").strip().lower()
+    mot_de_passe = request.form.get("password", "") 
+    user_id = verifier_identifiants(email, mot_de_passe)
+    if user_id is None:
         flash("Identifiant ou mot de passe incorrect.", "error")
         return render_template("connexion.html"), 401
+    session.clear()                  # évite la fixation de session
+    session["user_id"] = user_id     # uniquement l'id : jamais le hash ni le mot de passe
+    flash("Connexion réussie !")
+    return redirect(url_for("accueil"))
+
+
+@app.route("/deconnexion", methods=["POST"])
+def logout():
+    session.clear()
+    flash("Vous êtes déconnecté.")
+    return redirect(url_for("login"))
 
 
 @app.route("/inscription", methods=["GET", "POST"])
