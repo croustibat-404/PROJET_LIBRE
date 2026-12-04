@@ -11,12 +11,18 @@
                 <div>
                     <span class="label">Solde</span>
                     <div class="balance-row">
-                        <h1 class="amount">€10 000,00</h1>
-                        <span class="date">26/10/2026</span>
+                        <h1 class="amount">{{ solde_courant | montant }}</h1>
+                        <span class="date">{{ date_du_jour }}</span>
                     </div>
                 </div>
 
                 <div class="limits-row">
+                    {% for c in autres_comptes %}
+                    <div class="limit-item">
+                        <span class="label-blue">{{ c["type"] | libelle_compte }}</span>
+                        <span class="limit-value">{{ c["balance_cents"] | montant }}</span>
+                    </div>
+                    {% endfor %}
                     <div class="limit-item">
                         <span class="label-blue">Plafond de paiement</span>
                         <span class="limit-value">€5 000,00</span>
