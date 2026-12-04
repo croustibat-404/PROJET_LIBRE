@@ -8,16 +8,17 @@
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
 </head>
 <body>
-    <form id="form_connexion" action="/" method="post">
+    <form id="form_connexion" action="{{ url_for('login') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset class="connexion">
             <legend>Formulaire de connexion</legend>
             <div class="champ">
-                <label for="id_mail">Identifiant :</label><input type="text" name="login" id="id_mail" placeholder="abcde@mail.com" required size="20"><br>
+                <label for="id_mail">Adresse e-mail :</label><input type="email" name="email" id="id_mail" placeholder="abcde@mail.com" required size="20" autocomplete="username"><br>
             </div>
             <div class="champ">
-                <label for="id_pass">Mot de passe :</label><input type="password" name="pass" id="id_pass" required size="10"><br>
+                <label for="id_pass">Mot de passe :</label><input type="password" name="password" id="id_pass" required size="10" autocomplete="current-password"><br>
             </div>
-            <p id="message"></p>
+            <p id="message">{% for m in get_flashed_messages() %}{{ m }} {% endfor %}</p>
             <p id="text_nouv">Vous êtes nouveau ? Alors créez-vous un compte <a href="/inscription">ici</a></p>
             <input type="submit" name="connect" value="Connexion">
         </fieldset>

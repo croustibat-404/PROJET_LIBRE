@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import sqlite3
+from functools import wraps
 from pathlib import Path
 
 from flask import (Flask, abort, flash, redirect, render_template,
@@ -20,14 +21,17 @@ LONGUEUR_MAX_MDP = 128
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 TEL_RE = re.compile(r"^\+?[\d\s().-]{6,20}$")
 
+LIBELLES_COMPTES = {"checking": "Compte courant", "savings": "Livret A"}
+SYMBOLE_DEVISE = "$"
+
 app = Flask(__name__)
-# Clé qui signe le cookie de session. En production : variable d'environnement SECRET_KEY.
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 def ouvrir_bdd():
     conn = sqlite3.connect(BDD_PATH)
+    conn.row_factory = sqlite3.Row    # accès aux colonnes par leur nom : ligne["balance_cents"]
     cursor = conn.cursor()
     cursor.execute("PRAGMA foreign_keys = ON;")
     return conn, cursor
@@ -100,12 +104,11 @@ def valider_inscription(donnees, mot_de_passe, confirmation):
     return erreurs
 
 def creer_utilisateur(donnees, mot_de_passe):
-    """Crée le client ET son compte courant dans UNE transaction :
-    soit les deux existent, soit aucun. Retourne le numéro client (identifiant de connexion)."""
+    """Crée le client ET ses deux comptes (courant + Livret A) dans UNE transaction :
+    soit tout existe, soit rien. Retourne le numéro client (identifiant de connexion)."""
     conn, cursor = ouvrir_bdd()
     try:
         numero_client = generer_numero_unique(cursor, "users", "client_number", LONGUEUR_NUMERO_CLIENT)
-        numero_compte = generer_numero_unique(cursor, "accounts", "account_number", LONGUEUR_NUMERO_COMPTE)
         cursor.execute(
             "INSERT INTO users (client_number, first_name, last_name, email, phone, password_hash) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -113,10 +116,13 @@ def creer_utilisateur(donnees, mot_de_passe):
             donnees["phone"] or None,                      # vide -> NULL en base
             generate_password_hash(mot_de_passe)),         # on stocke l'empreinte, jamais le mot de passe
         )
-        cursor.execute(
-            "INSERT INTO accounts (user_id, type, account_number) VALUES (?, 'checking', ?)",
-            (cursor.lastrowid, numero_compte),
-        )
+        user_id = cursor.lastrowid
+        for type_compte in ("checking", "savings"):
+            numero_compte = generer_numero_unique(cursor, "accounts", "account_number", LONGUEUR_NUMERO_COMPTE)
+            cursor.execute(
+                "INSERT INTO accounts (user_id, type, account_number) VALUES (?, ?, ?)",
+                (user_id, type_compte, numero_compte),
+            )
         conn.commit()
         return numero_client
     finally:
@@ -139,7 +145,47 @@ def verifier_identifiants(email, mot_de_passe):
         return ligne[0]
     return None
 
+def login_required(vue):
+    """Décorateur : réserve une route aux utilisateurs connectés.
+    À placer SOUS @app.route(...). Sinon : redirection vers /connexion."""
+    @wraps(vue)                      # conserve le nom de la fonction (Flask en a besoin)
+    def vue_protegee(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Veuillez vous connecter pour accéder à cette page.", "error")
+            return redirect(url_for("login"))
+        return vue(*args, **kwargs)
+    return vue_protegee
+
+
+def comptes_du_client(user_id):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, type, account_number, balance_cents FROM accounts "
+            "WHERE user_id = ? ORDER BY id",
+            (user_id,),
+        )
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+@app.template_filter("montant")
+def formater_montant(centimes):
+    """125050 -> '1 250,50 $'  (la base stocke des centimes entiers)."""
+    signe = "-" if centimes < 0 else ""
+    entier, reste = divmod(abs(centimes), 100)
+    entier_txt = f"{entier:,}".replace(",", "\u202f")      # espace fine insécable
+    return f"{signe}{entier_txt},{reste:02d}\u00a0{SYMBOLE_DEVISE}"
+
+
+@app.template_filter("libelle_compte")
+def libelle_compte(type_compte):
+    return LIBELLES_COMPTES.get(type_compte, type_compte)
+
+
 @app.route("/")
+@login_required
 def accueil():
     return render_template("index.html")
 
@@ -149,22 +195,33 @@ def login():
     if request.method == "GET":
         return render_template("connexion.html")
     email = request.form.get("email", "").strip().lower()
-    mot_de_passe = request.form.get("password", "") 
+    mot_de_passe = request.form.get("password", "")    # pas de strip : même traitement qu'à l'inscription
     user_id = verifier_identifiants(email, mot_de_passe)
     if user_id is None:
+        # Message unique : on ne dit pas si c'est l'e-mail ou le mot de passe qui est faux.
         flash("Identifiant ou mot de passe incorrect.", "error")
         return render_template("connexion.html"), 401
     session.clear()                  # évite la fixation de session
     session["user_id"] = user_id     # uniquement l'id : jamais le hash ni le mot de passe
     flash("Connexion réussie !")
-    return redirect(url_for("accueil"))
+    return redirect(url_for("comptes"))
 
 
 @app.route("/deconnexion", methods=["POST"])
 def logout():
+    # POST uniquement (+ jeton CSRF vérifié par verifier_csrf) : un simple lien ou une image
+    # sur un autre site ne doit pas pouvoir déconnecter l'utilisateur.
     session.clear()
     flash("Vous êtes déconnecté.")
     return redirect(url_for("login"))
+
+
+@app.route("/comptes")
+@login_required
+def comptes():
+    # L'identifiant vient TOUJOURS de la session, jamais de l'URL ni d'un formulaire :
+    # sinon un client pourrait lire les comptes d'un autre en changeant un numéro (faille IDOR).
+    return render_template("comptes.html", comptes=comptes_du_client(session["user_id"]))
 
 
 @app.route("/inscription", methods=["GET", "POST"])

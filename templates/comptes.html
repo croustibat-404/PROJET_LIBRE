@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+ 
+{% block title %}Mes comptes{% endblock %}
+ 
+{% block content %}
+<h1>Mes comptes</h1>
+{% for c in comptes %}
+<section class="card compte">
+    <h2 class="card-title">{{ c["type"] | libelle_compte }}</h2>
+    <p class="numero_compte">N° {{ c["account_number"] }}</p>
+    <p class="solde">{{ c["balance_cents"] | montant }}</p>
+</section>
+{% else %}
+<p>Aucun compte pour le moment.</p>
+{% endfor %}
+{% endblock %}
+ 
