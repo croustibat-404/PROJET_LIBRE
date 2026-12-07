@@ -137,6 +137,7 @@ body {
     border-radius: var(--radius-lg);
     padding: 28px;
     box-shadow: 0 4px 12px rgba(43, 125, 233, 0.04);
+    margin-bottom: 24px;
 }
 
 .card-title {
