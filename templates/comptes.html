@@ -3,7 +3,7 @@
 {% block title %}Mes comptes{% endblock %}
  
 {% block content %}
-<h1>Mes comptes</h1>
+<div class="compte-title">Mes comptes</div>
 {% for c in comptes %}
 <section class="card compte">
     <h2 class="card-title">{{ c["type"] | libelle_compte }}</h2>
