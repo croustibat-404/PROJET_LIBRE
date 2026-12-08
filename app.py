@@ -176,7 +176,7 @@ def formater_montant(centimes):
     """125050 -> '1 250,50 $'  (la base stocke des centimes entiers)."""
     signe = "-" if centimes < 0 else ""
     entier, reste = divmod(abs(centimes), 100)
-    entier_txt = f"{entier:,}".replace(",", "\u202f")      # espace fine insécable
+    entier_txt = f"{entier:,}".replace(",", "\u202f")
     return f"{signe}{entier_txt},{reste:02d}\u00a0{SYMBOLE_DEVISE}"
 
 
@@ -203,7 +203,7 @@ def login():
     if request.method == "GET":
         return render_template("connexion.html")
     email = request.form.get("email", "").strip().lower()
-    mot_de_passe = request.form.get("password", "")    # pas de strip : même traitement qu'à l'inscription
+    mot_de_passe = request.form.get("password", "")
     user_id = verifier_identifiants(email, mot_de_passe)
     if user_id is None:
         # Message unique : on ne dit pas si c'est l'e-mail ou le mot de passe qui est faux.
