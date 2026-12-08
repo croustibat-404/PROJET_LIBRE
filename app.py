@@ -135,6 +135,61 @@ def creer_utilisateur(donnees, mot_de_passe):
     finally:
         conn.close()
         
+class VirementRefuse(Exception):
+    """Refus métier : le message peut être montré à l'utilisateur."""
+
+
+MOTIF_MAX = 140
+
+
+def effectuer_virement(user_id, compte_source_id, compte_dest_id, montant_cents, motif=""):
+    """Débite le compte source, crédite le destinataire, enregistre dans `transfers`.
+    Retourne l'id du virement. Lève VirementRefuse pour tout refus métier."""
+
+    if not isinstance(montant_cents, int) or montant_cents <= 0:
+        raise VirementRefuse("Le montant doit être un entier positif.")
+    if compte_source_id == compte_dest_id:
+        raise VirementRefuse("Le compte source et le compte destinataire doivent être différents.")
+    motif = motif.strip()
+    if len(motif) > MOTIF_MAX:
+        raise VirementRefuse(f"Le motif ne peut pas dépasser {MOTIF_MAX} caractères.")
+
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("BEGIN IMMEDIATE")   # verrou : personne d'autre n'écrit pendant le virement
+
+        compte = cursor.execute("SELECT id, type, balance_cents FROM accounts WHERE id = ? AND user_id = ?", (compte_source_id, user_id))
+
+        compte = cursor.fetchone()
+        if compte is None:
+            raise VirementRefuse("Compte source introuvable ou non autorisé.")
+        destinataire_aut = cursor.execute("SELECT id FROM accounts WHERE id = ? AND (user_id = ? OR id IN (SELECT target_account_id FROM beneficiaries WHERE user_id = ?))", (compte_dest_id, user_id, user_id))
+        destinataire = destinataire_aut.fetchone()
+        if destinataire is None:
+            raise VirementRefuse("Compte destinataire introuvable ou non autorisé.")
+        type_source = compte["type"]
+        if type_source == "savings":
+            cursor.execute("SELECT user_id FROM accounts WHERE id = ?", (compte_dest_id,))
+            destinataire_user_id = cursor.fetchone()["user_id"]
+            if destinataire_user_id != user_id:
+                raise VirementRefuse("Les virements depuis un Livret A ne peuvent se faire que vers vos propres comptes.")
+        cursor.execute("UPDATE accounts SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?", (montant_cents, compte_source_id, montant_cents))
+        if cursor.rowcount != 1:
+            raise VirementRefuse("Solde insuffisant.")
+        cursor.execute("UPDATE accounts SET balance_cents = balance_cents + ? WHERE id = ?", (montant_cents, compte_dest_id))
+        if cursor.rowcount != 1:
+            raise VirementRefuse("Erreur lors du crédit du compte destinataire.")
+        transfer_data = (compte_source_id, compte_dest_id, montant_cents, motif or None, 'completed')
+        cursor.execute("INSERT INTO transfers (from_account_id, to_account_id, amount_cents, label, status) VALUES (?, ?, ?, ?, ?)", transfer_data)
+        virement_id = cursor.lastrowid  
+
+        conn.commit()       # UN SEUL commit, tout à la fin
+        return virement_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 # Hash factice : on fait le même calcul même si l'e-mail n'existe pas, pour que le temps
 # de réponse ne révèle pas quelles adresses sont inscrites.
 DUMMY_HASH = generate_password_hash("dummy")
@@ -347,6 +402,7 @@ def register():
 
 
 @app.route("/beneficiaires", methods=["GET", "POST"])
+@login_required
 def beneficiaires():
     user_id = session.get("user_id")
 
