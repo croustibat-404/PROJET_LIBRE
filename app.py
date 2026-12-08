@@ -476,6 +476,35 @@ def beneficiaires():
         active_page="beneficiaires",
         beneficiaires=liste,
     )
+    
+@app.route("/virement", methods=["POST"])
+@login_required
+def virement():
+    user_id = session.get("user_id")
+    compte_source_id = request.form.get("compte_source")
+    compte_dest_id = request.form.get("destination")
+    montant_str = request.form.get("montant", "").replace(",", ".").strip()
+    motif = request.form.get("motif", "").strip()
+
+    try:
+        montant_cents = int(float(montant_str) * 100)
+    except ValueError:
+        flash("Le montant doit être un nombre valide.", "error")
+        return redirect(url_for("comptes"))
+
+    try:
+        virement_id = effectuer_virement(
+            user_id, compte_source_id, compte_dest_id, montant_cents, motif
+        )
+    except VirementRefuse as e:
+        flash(str(e), "error")
+        return redirect(url_for("comptes"))
+    except Exception:
+        flash("Une erreur est survenue lors du virement.", "error")
+        return redirect(url_for("comptes"))
+
+    flash(f"Virement effectué avec succès (ID : {virement_id}).", "success")
+    return redirect(url_for("comptes"))
 
 
 if __name__ == "__main__":
