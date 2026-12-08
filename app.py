@@ -7,7 +7,7 @@ from functools import wraps
 from pathlib import Path
 from datetime import date
 
-from flask import (Flask, abort, flash, redirect, render_template,
+from flask import (Flask, abort, flash, jsonify, redirect, render_template,
 request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -58,7 +58,13 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 @app.before_request
 def verifier_csrf():
     if request.method == "POST":
-        recu = request.form.get("csrf_token", "")
+        # Les formulaires classiques transmettent le jeton dans le corps ;
+        # le formulaire de bénéficiaire en JSON l'envoie dans cet en-tête.
+        recu = (
+            request.headers.get("X-CSRF-Token", "")
+            if request.is_json
+            else request.form.get("csrf_token", "")
+        )
         attendu = session.get("csrf", "")
         if not attendu or not hmac.compare_digest(recu, attendu):
             abort(400)
@@ -185,6 +191,85 @@ def libelle_compte(type_compte):
     return LIBELLES_COMPTES.get(type_compte, type_compte)
 
 
+def nettoyer_numero_compte(numero_brut):
+    return re.sub(r"\s+", "", (numero_brut or ""))
+
+
+def normaliser_nom(nom):
+    return " ".join((nom or "").split()).casefold()
+
+
+def valider_beneficiaire(prenom, nom, numero_compte, banque):
+    erreurs = []
+    if not prenom or len(prenom) > 100:
+        erreurs.append("Le prénom du bénéficiaire est obligatoire (100 caractères max).")
+    if not nom or len(nom) > 100:
+        erreurs.append("Le nom du bénéficiaire est obligatoire (100 caractères max).")
+    if not re.fullmatch(r"\d{11}", numero_compte):
+        erreurs.append("Le numéro de compte doit contenir exactement 11 chiffres.")
+    if banque and len(banque) > 120:
+        erreurs.append("Le nom de la banque est trop long (120 caractères max).")
+    return erreurs
+
+
+def trouver_compte_beneficiaire(prenom, nom, numero_compte, user_id=None):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT accounts.id AS account_id, accounts.user_id AS owner_id, "
+            "users.first_name, users.last_name, accounts.account_number "
+            "FROM accounts JOIN users ON users.id = accounts.user_id "
+            "WHERE accounts.account_number = ?",
+            (numero_compte,),
+        )
+        compte = cursor.fetchone()
+        if compte is None:
+            return None
+        if normaliser_nom(compte["first_name"]) != normaliser_nom(prenom):
+            return None
+        if normaliser_nom(compte["last_name"]) != normaliser_nom(nom):
+            return None
+        if user_id is not None and compte["owner_id"] == user_id:
+            return None
+        return dict(compte)
+    finally:
+        conn.close()
+
+
+def recuperer_beneficiaires(user_id=None):
+    conn, cursor = ouvrir_bdd()
+    try:
+        if user_id is not None:
+            cursor.execute(
+                "SELECT id, first_name AS prenom, last_name AS nom, iban, bank_name AS banque "
+                "FROM beneficiaries WHERE user_id = ? ORDER BY created_at DESC, id DESC",
+                (user_id,),
+            )
+        else:
+            cursor.execute(
+                "SELECT id, first_name AS prenom, last_name AS nom, iban, bank_name AS banque "
+                "FROM beneficiaries ORDER BY created_at DESC, id DESC"
+            )
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def ajouter_beneficiaire(prenom, nom, numero_compte, target_account_id, banque=None, user_id=None):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "INSERT INTO beneficiaries "
+            "(user_id, target_account_id, first_name, last_name, iban, bank_name) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, target_account_id, prenom, nom, numero_compte, banque or None),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
 @app.route("/")
 @login_required
 def accueil():
@@ -259,3 +344,83 @@ def register():
     flash(f"Compte créé ! Votre identifiant client est {numero_client}. "
         "Notez-le : il vous servira à vous connecter.")
     return redirect(url_for("login"))
+
+
+@app.route("/beneficiaires", methods=["GET", "POST"])
+def beneficiaires():
+    user_id = session.get("user_id")
+
+    if request.method == "POST":
+        est_json = request.is_json
+        donnees_json = request.get_json(silent=True) if est_json else None
+        source = donnees_json if isinstance(donnees_json, dict) else request.form
+
+        prenom = str(source.get("prenom", "")).strip()
+        nom = str(source.get("nom", "")).strip()
+        numero_compte = nettoyer_numero_compte(str(source.get("iban", "")))
+        banque = str(source.get("banque", "")).strip()
+
+        erreurs = valider_beneficiaire(prenom, nom, numero_compte, banque)
+        compte = None
+        if not erreurs:
+            compte = trouver_compte_beneficiaire(
+                prenom, nom, numero_compte, user_id=user_id
+            )
+            if compte is None:
+                erreurs.append(
+                    "Les informations ne correspondent à aucun compte admissible."
+                )
+        if erreurs:
+            if est_json:
+                return jsonify({"ok": False, "erreurs": erreurs}), 400
+            for err in erreurs:
+                flash(err, "error")
+            return redirect(url_for("beneficiaires"))
+
+        try:
+            nouvel_id = ajouter_beneficiaire(
+                prenom,
+                nom,
+                numero_compte,
+                compte["account_id"],
+                banque,
+                user_id=user_id,
+            )
+        except sqlite3.IntegrityError:
+            erreurs = ["Ce compte est déjà enregistré comme bénéficiaire."]
+            if est_json:
+                return jsonify({"ok": False, "erreurs": erreurs}), 409
+            flash(erreurs[0], "error")
+            return redirect(url_for("beneficiaires"))
+
+        if est_json:
+            return (
+                jsonify(
+                    {
+                        "ok": True,
+                        "beneficiaire": {
+                            "id": nouvel_id,
+                            "prenom": prenom,
+                            "nom": nom,
+                            "iban": numero_compte,
+                            "banque": banque or "Banque partenaire",
+                            "target_account_id": compte["account_id"],
+                        },
+                    }
+                ),
+                201,
+            )
+
+        flash("Bénéficiaire ajouté avec succès.", "success")
+        return redirect(url_for("beneficiaires"))
+
+    liste = recuperer_beneficiaires(user_id=user_id)
+    return render_template(
+        "beneficiaires.html",
+        active_page="beneficiaires",
+        beneficiaires=liste,
+    )
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
