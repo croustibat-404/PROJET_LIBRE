@@ -631,6 +631,113 @@ body {
     margin-bottom: 16px;
 }
 
+/* --- CONNEXION / INSCRIPTION --- */
+.auth-page {
+    justify-content: center;
+    align-items: center;
+    padding: 32px 16px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+}
+
+.auth-container {
+    width: min(100%, 520px);
+    margin: auto;
+}
+
+.auth-card {
+    width: 100%;
+    padding: 32px;
+}
+
+fieldset.auth-card {
+    min-width: 0;
+}
+
+.auth-card legend {
+    padding: 0 8px;
+    color: #3b6ea5;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.auth-card h1 {
+    color: #3b6ea5;
+    font-size: 1.5rem;
+}
+
+.auth-card .sous_titre,
+.auth-card .text_info {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.auth-card .sous_titre {
+    margin-top: 6px;
+}
+
+.auth-card .ligne_inscription {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.auth-card .champ,
+.auth-card .champ_inscription {
+    margin-top: 16px;
+}
+
+.auth-card .form-group input {
+    min-height: 44px;
+}
+
+.auth-card .auth-submit {
+    width: 100%;
+    margin-top: 20px;
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.auth-card #text_nouv {
+    margin-top: 18px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.auth-card #text_nouv a {
+    color: var(--blue-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.auth-card #text_nouv a:hover {
+    text-decoration: underline;
+}
+
+.auth-card #message,
+.auth-card #message.erreur {
+    margin-top: 16px;
+    color: #b42318;
+    font-size: 0.9rem;
+}
+
+.auth-card #message.erreur {
+    padding-left: 20px;
+}
+
+.auth-card #message:empty {
+    display: none;
+}
+
+.auth-card .asterisque {
+    color: #b42318;
+}
+
+.auth-card .text_info {
+    margin-top: 12px;
+}
+
 @media (max-width: 1042px) {
     .topbar {
         height: auto;
@@ -682,6 +789,17 @@ body {
     }
     .search-box {
         width: 100%;
+    }
+}
+
+@media (max-width: 520px) {
+    .auth-card {
+        padding: 24px 20px;
+    }
+
+    .auth-card .ligne_inscription {
+        grid-template-columns: 1fr;
+        gap: 0;
     }
 }
 
