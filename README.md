@@ -74,6 +74,26 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
 | `bdd/` | Base de données |
 | `requirements.txt` | Liste des dépendances Python |
 
+## Pages du site
+
+| URL | Page | Connexion requise |
+|---|---|---|
+| `/connexion` | Connexion | non |
+| `/inscription` | Création de compte | non |
+| `/` | Accueil (solde et comptes) | oui |
+| `/comptes` | Mes comptes | oui |
+| `/beneficiaires` | Liste et ajout de bénéficiaires | oui |
+| `/conseiller` | Prise de rendez-vous avec un conseiller | oui |
+
+### Prendre contact avec un conseiller
+
+- Le client choisit un motif, un mode (agence, téléphone ou visio), une date et un créneau,
+  et peut ajouter un message.
+- La date doit être un jour de semaine, entre demain et les 90 prochains jours (vérifié côté serveur).
+- Les demandes sont enregistrées dans la table `appointments` avec le statut « En attente »,
+  et la liste « Mes demandes » affiche celles du client connecté.
+- La table est créée automatiquement au lancement du site : pas besoin de supprimer `bdd/bdd.db`.
+
 ## Règles d'équipe
 
 - Ne jamais committer `.venv/` (déjà dans le `.gitignore`).

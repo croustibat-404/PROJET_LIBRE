@@ -5,7 +5,7 @@ import secrets
 import sqlite3
 from functools import wraps
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
 request, session, url_for)
@@ -24,6 +24,25 @@ TEL_RE = re.compile(r"^\+?[\d\s().-]{6,20}$")
 
 LIBELLES_COMPTES = {"checking": "Compte courant", "savings": "Livret A"}
 SYMBOLE_DEVISE = "$"
+
+# Rendez-vous conseiller : clé stockée en base -> libellé affiché.
+# Les clés doivent correspondre aux CHECK de la table appointments (bdd/schema.sql).
+MOTIFS_RDV = {
+    "compte": "Gestion du compte",
+    "epargne": "Épargne et placements",
+    "credit": "Crédit / prêt",
+    "carte": "Carte bancaire",
+    "autre": "Autre demande",
+}
+CANAUX_RDV = {"agence": "En agence", "telephone": "Par téléphone", "visio": "En visio"}
+CRENEAUX_RDV = {
+    "matin": "Matin (9h - 12h)",
+    "midi": "Midi (12h - 14h)",
+    "apres-midi": "Après-midi (14h - 17h)",
+}
+STATUTS_RDV = {"pending": "En attente", "confirmed": "Confirmé", "cancelled": "Annulé"}
+LONGUEUR_MAX_MESSAGE_RDV = 1000
+DELAI_MAX_RDV_JOURS = 90       # on ne peut pas demander un rendez-vous plus de 3 mois à l'avance
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
@@ -191,6 +210,35 @@ def libelle_compte(type_compte):
     return LIBELLES_COMPTES.get(type_compte, type_compte)
 
 
+@app.template_filter("libelle_motif")
+def libelle_motif(motif):
+    return MOTIFS_RDV.get(motif, motif)
+
+
+@app.template_filter("libelle_canal")
+def libelle_canal(canal):
+    return CANAUX_RDV.get(canal, canal)
+
+
+@app.template_filter("libelle_creneau")
+def libelle_creneau(creneau):
+    return CRENEAUX_RDV.get(creneau, creneau)
+
+
+@app.template_filter("libelle_statut")
+def libelle_statut(statut):
+    return STATUTS_RDV.get(statut, statut)
+
+
+@app.template_filter("date_fr")
+def date_fr(date_iso):
+    """'2026-12-15' -> '15/12/2026'  (même format que la date affichée sur l'accueil)."""
+    try:
+        return date.fromisoformat(date_iso).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return date_iso
+
+
 def nettoyer_numero_compte(numero_brut):
     return re.sub(r"\s+", "", (numero_brut or ""))
 
@@ -270,6 +318,70 @@ def ajouter_beneficiaire(prenom, nom, numero_compte, target_account_id, banque=N
         conn.close()
 
 
+def valider_rendez_vous(motif, canal, date_txt, creneau, message):
+    """Retourne la liste des messages d'erreur (liste vide = tout est valide).
+    Comme pour l'inscription, les <select> et le champ date du navigateur ne suffisent pas :
+    on revérifie tout côté serveur."""
+    erreurs = []
+    if motif not in MOTIFS_RDV:
+        erreurs.append("Veuillez choisir un motif de rendez-vous.")
+    if canal not in CANAUX_RDV:
+        erreurs.append("Veuillez choisir un mode de rendez-vous.")
+    if creneau not in CRENEAUX_RDV:
+        erreurs.append("Veuillez choisir un créneau.")
+
+    date_souhaitee = None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_txt):
+        try:
+            date_souhaitee = date.fromisoformat(date_txt)
+        except ValueError:            # ex. 2026-02-31
+            pass
+    if date_souhaitee is None:
+        erreurs.append("La date souhaitée n'est pas valide.")
+    else:
+        aujourd_hui = date.today()
+        if date_souhaitee <= aujourd_hui:
+            erreurs.append("La date souhaitée doit être au plus tôt demain.")
+        elif date_souhaitee > aujourd_hui + timedelta(days=DELAI_MAX_RDV_JOURS):
+            erreurs.append(f"La date souhaitée doit être dans les {DELAI_MAX_RDV_JOURS} prochains jours.")
+        elif date_souhaitee.weekday() >= 5:      # 5 = samedi, 6 = dimanche
+            erreurs.append("Les conseillers ne reçoivent pas le week-end.")
+
+    if len(message) > LONGUEUR_MAX_MESSAGE_RDV:
+        erreurs.append(f"Le message est trop long ({LONGUEUR_MAX_MESSAGE_RDV} caractères max).")
+    return erreurs
+
+
+def ajouter_rendez_vous(user_id, motif, canal, date_txt, creneau, message):
+    """Enregistre une demande de rendez-vous (statut 'pending' par défaut en base)."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "INSERT INTO appointments "
+            "(user_id, subject, channel, preferred_date, time_slot, message) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, motif, canal, date_txt, creneau, message or None),   # vide -> NULL en base
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def rendez_vous_du_client(user_id):
+    """Demandes du client, la plus récente en premier."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, subject, channel, preferred_date, time_slot, message, status "
+            "FROM appointments WHERE user_id = ? ORDER BY created_at DESC, id DESC",
+            (user_id,),
+        )
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
 @app.route("/")
 @login_required
 def accueil():
@@ -315,6 +427,41 @@ def comptes():
     # L'identifiant vient TOUJOURS de la session, jamais de l'URL ni d'un formulaire :
     # sinon un client pourrait lire les comptes d'un autre en changeant un numéro (faille IDOR).
     return render_template("comptes.html", comptes=comptes_du_client(session["user_id"]))
+
+
+@app.route("/conseiller", methods=["GET", "POST"])
+@login_required
+def conseiller():
+    form, erreurs = {}, []
+    if request.method == "POST":
+        form = {cle: request.form.get(cle, "").strip()
+                for cle in ("motif", "canal", "date", "creneau", "message")}
+        erreurs = valider_rendez_vous(form["motif"], form["canal"], form["date"],
+                                      form["creneau"], form["message"])
+        if not erreurs:
+            # user_id pris dans la session : un client ne peut pas créer de demande au nom d'un autre.
+            ajouter_rendez_vous(session["user_id"], form["motif"], form["canal"], form["date"],
+                                form["creneau"], form["message"])
+            flash("Votre demande de rendez-vous a bien été envoyée. "
+                  "Un conseiller vous recontactera pour la confirmer.")
+            # Redirection après le POST : actualiser la page ne renvoie pas la demande une 2e fois.
+            return redirect(url_for("conseiller"))
+
+    aujourd_hui = date.today()
+    return render_template(
+        "conseiller.html",
+        active_page="conseiller",
+        erreurs=erreurs,
+        form=form,
+        motifs=MOTIFS_RDV,
+        canaux=CANAUX_RDV,
+        creneaux=CRENEAUX_RDV,
+        date_min=(aujourd_hui + timedelta(days=1)).isoformat(),
+        date_max=(aujourd_hui + timedelta(days=DELAI_MAX_RDV_JOURS)).isoformat(),
+        delai_max=DELAI_MAX_RDV_JOURS,
+        longueur_max_message=LONGUEUR_MAX_MESSAGE_RDV,
+        rendez_vous=rendez_vous_du_client(session["user_id"]),
+    ), 400 if erreurs else 200
 
 
 @app.route("/inscription", methods=["GET", "POST"])

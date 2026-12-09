@@ -52,3 +52,23 @@ CREATE TABLE IF NOT EXISTS transfers (
 CREATE INDEX IF NOT EXISTS idx_beneficiaries_user ON beneficiaries(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_transfers_from ON transfers(from_account_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_transfers_to   ON transfers(to_account_id, created_at);
+
+-- Demandes de rendez-vous avec un conseiller
+CREATE TABLE IF NOT EXISTS appointments (
+                                            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                                            user_id         INTEGER NOT NULL
+                                            REFERENCES users(id) ON DELETE CASCADE,
+    subject         TEXT    NOT NULL
+    CHECK (subject IN ('compte', 'epargne', 'credit', 'carte', 'autre')),
+    channel         TEXT    NOT NULL
+    CHECK (channel IN ('agence', 'telephone', 'visio')),
+    preferred_date  TEXT    NOT NULL,                            -- format AAAA-MM-JJ
+    time_slot       TEXT    NOT NULL
+    CHECK (time_slot IN ('matin', 'midi', 'apres-midi')),
+    message         TEXT,                                        -- facultatif
+    status          TEXT    NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+    created_at      TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+CREATE INDEX IF NOT EXISTS idx_appointments_user ON appointments(user_id, created_at);

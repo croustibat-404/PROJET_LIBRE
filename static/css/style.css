@@ -684,3 +684,220 @@ body {
         width: 100%;
     }
 }
+
+/* --- PAGE CONSEILLER --- */
+.conseiller-page {
+    max-width: 1200px;
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.conseiller-grid {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.conseiller-grid .card {
+    margin-bottom: 0;
+}
+
+/* --- FORMULAIRE DE RENDEZ-VOUS --- */
+.rdv-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.rdv-errors {
+    list-style: none;
+    background-color: #fef3f2;
+    border: 1px solid #fecdca;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rdv-form select,
+.rdv-form textarea {
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    color: var(--text-dark);
+    background-color: var(--bg-white);
+}
+
+.rdv-form textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.rdv-form select:focus,
+.rdv-form textarea:focus {
+    outline: none;
+    border-color: var(--blue-primary);
+}
+
+.rdv-canaux {
+    border: none;
+    min-width: 0;
+}
+
+.rdv-canaux legend {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 6px;
+}
+
+.rdv-choix {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.form-group .rdv-choix-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.rdv-choix-item input {
+    accent-color: var(--blue-primary);
+}
+
+.form-group .rdv-choix-item:hover,
+.form-group .rdv-choix-item:has(input:checked) {
+    border-color: var(--border-blue);
+    background-color: var(--blue-soft);
+    color: #1d4ed8;
+}
+
+.rdv-ligne {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.rdv-aide {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: -8px;
+}
+
+.rdv-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* --- LISTE DES DEMANDES DE RENDEZ-VOUS --- */
+.rdv-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 4px;
+}
+
+.rdv-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.rdv-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.rdv-item-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.rdv-motif {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-dark);
+}
+
+.rdv-infos {
+    font-size: 0.88rem;
+    color: #5b89c4;
+}
+
+.rdv-message {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.rdv-statut {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.rdv-statut-pending {
+    background-color: #fef6e7;
+    color: #b54708;
+}
+
+.rdv-statut-confirmed {
+    background-color: var(--blue-light);
+    color: #1d4ed8;
+}
+
+.rdv-statut-cancelled {
+    background-color: #f1f5f9;
+    color: var(--text-muted);
+}
+
+.rdv-list .empty-state {
+    padding: 24px 0 8px;
+}
+
+/* --- RESPONSIVE PAGE CONSEILLER --- */
+@media (max-width: 1024px) {
+    .conseiller-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .conseiller-grid .card {
+        padding: 20px 16px;
+    }
+    .rdv-ligne {
+        grid-template-columns: 1fr;
+    }
+    .rdv-choix {
+        flex-direction: column;
+    }
+    .rdv-actions .btn-primary {
+        width: 100%;
+    }
+    .rdv-item-header {
+        align-items: flex-start;
+    }
+}
