@@ -76,6 +76,31 @@
                 </div>
             </form>
         </section>
+
+        <!-- Demandes déjà envoyées par le client -->
+        <section class="card rdv-list-card">
+            <h2 class="card-title">Mes demandes</h2>
+            <div class="rdv-list">
+                {% for r in rendez_vous %}
+                <article class="rdv-item">
+                    <div class="rdv-item-header">
+                        <h3 class="rdv-motif">{{ r["subject"] | libelle_motif }}</h3>
+                        <span class="rdv-statut rdv-statut-{{ r['status'] }}">{{ r["status"] | libelle_statut }}</span>
+                    </div>
+                    <p class="rdv-infos">
+                        {{ r["preferred_date"] | date_fr }} · {{ r["time_slot"] | libelle_creneau }} · {{ r["channel"] | libelle_canal }}
+                    </p>
+                    {% if r["message"] %}
+                    <p class="rdv-message">{{ r["message"] }}</p>
+                    {% endif %}
+                </article>
+                {% else %}
+                <div class="empty-state">
+                    Aucune demande de rendez-vous pour le moment.
+                </div>
+                {% endfor %}
+            </div>
+        </section>
     </div>
 </div>
 {% endblock %}

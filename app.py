@@ -460,6 +460,7 @@ def conseiller():
         date_max=(aujourd_hui + timedelta(days=DELAI_MAX_RDV_JOURS)).isoformat(),
         delai_max=DELAI_MAX_RDV_JOURS,
         longueur_max_message=LONGUEUR_MAX_MESSAGE_RDV,
+        rendez_vous=rendez_vous_du_client(session["user_id"]),
     ), 400 if erreurs else 200
 
 
