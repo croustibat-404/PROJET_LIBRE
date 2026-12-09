@@ -25,6 +25,25 @@ TEL_RE = re.compile(r"^\+?[\d\s().-]{6,20}$")
 LIBELLES_COMPTES = {"checking": "Compte courant", "savings": "Livret A"}
 SYMBOLE_DEVISE = "$"
 
+# Rendez-vous conseiller : clé stockée en base -> libellé affiché.
+# Les clés doivent correspondre aux CHECK de la table appointments (bdd/schema.sql).
+MOTIFS_RDV = {
+    "compte": "Gestion du compte",
+    "epargne": "Épargne et placements",
+    "credit": "Crédit / prêt",
+    "carte": "Carte bancaire",
+    "autre": "Autre demande",
+}
+CANAUX_RDV = {"agence": "En agence", "telephone": "Par téléphone", "visio": "En visio"}
+CRENEAUX_RDV = {
+    "matin": "Matin (9h - 12h)",
+    "midi": "Midi (12h - 14h)",
+    "apres-midi": "Après-midi (14h - 17h)",
+}
+STATUTS_RDV = {"pending": "En attente", "confirmed": "Confirmé", "cancelled": "Annulé"}
+LONGUEUR_MAX_MESSAGE_RDV = 1000
+DELAI_MAX_RDV_JOURS = 90       # on ne peut pas demander un rendez-vous plus de 3 mois à l'avance
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
