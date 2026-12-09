@@ -210,6 +210,35 @@ def libelle_compte(type_compte):
     return LIBELLES_COMPTES.get(type_compte, type_compte)
 
 
+@app.template_filter("libelle_motif")
+def libelle_motif(motif):
+    return MOTIFS_RDV.get(motif, motif)
+
+
+@app.template_filter("libelle_canal")
+def libelle_canal(canal):
+    return CANAUX_RDV.get(canal, canal)
+
+
+@app.template_filter("libelle_creneau")
+def libelle_creneau(creneau):
+    return CRENEAUX_RDV.get(creneau, creneau)
+
+
+@app.template_filter("libelle_statut")
+def libelle_statut(statut):
+    return STATUTS_RDV.get(statut, statut)
+
+
+@app.template_filter("date_fr")
+def date_fr(date_iso):
+    """'2026-12-15' -> '15/12/2026'  (même format que la date affichée sur l'accueil)."""
+    try:
+        return date.fromisoformat(date_iso).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return date_iso
+
+
 def nettoyer_numero_compte(numero_brut):
     return re.sub(r"\s+", "", (numero_brut or ""))
 
