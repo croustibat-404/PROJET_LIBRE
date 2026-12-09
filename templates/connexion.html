@@ -4,23 +4,24 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Connexion</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
 </head>
-<body>
-    <form id="form_connexion" action="{{ url_for('login') }}" method="post">
+<body class="auth-page">
+    <form id="form_connexion" class="auth-container" action="{{ url_for('login') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <fieldset class="connexion">
+        <fieldset class="card auth-card connexion">
             <legend>Formulaire de connexion</legend>
-            <div class="champ">
-                <label for="id_mail">Adresse e-mail :</label><input type="email" name="email" id="id_mail" placeholder="abcde@mail.com" required size="20" autocomplete="username"><br>
+            <div class="form-group champ">
+                <label for="id_mail">Adresse e-mail :</label><input type="email" name="email" id="id_mail" placeholder="abcde@mail.com" required autocomplete="username">
             </div>
-            <div class="champ">
-                <label for="id_pass">Mot de passe :</label><input type="password" name="password" id="id_pass" required size="10" autocomplete="current-password"><br>
+            <div class="form-group champ">
+                <label for="id_pass">Mot de passe :</label><input type="password" name="password" id="id_pass" required autocomplete="current-password">
             </div>
             <p id="message">{% for m in get_flashed_messages() %}{{ m }} {% endfor %}</p>
             <p id="text_nouv">Vous êtes nouveau ? Alors créez-vous un compte <a href="/inscription">ici</a></p>
-            <input type="submit" name="connect" value="Connexion">
+            <input class="btn-primary auth-submit" type="submit" name="connect" value="Connexion">
         </fieldset>
     </form>
 </body>
