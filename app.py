@@ -5,7 +5,7 @@ import secrets
 import sqlite3
 from functools import wraps
 from pathlib import Path
-from datetime import date
+from datetime import date, timedelta
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
 request, session, url_for)
@@ -287,6 +287,40 @@ def ajouter_beneficiaire(prenom, nom, numero_compte, target_account_id, banque=N
         return cursor.lastrowid
     finally:
         conn.close()
+
+
+def valider_rendez_vous(motif, canal, date_txt, creneau, message):
+    """Retourne la liste des messages d'erreur (liste vide = tout est valide).
+    Comme pour l'inscription, les <select> et le champ date du navigateur ne suffisent pas :
+    on revérifie tout côté serveur."""
+    erreurs = []
+    if motif not in MOTIFS_RDV:
+        erreurs.append("Veuillez choisir un motif de rendez-vous.")
+    if canal not in CANAUX_RDV:
+        erreurs.append("Veuillez choisir un mode de rendez-vous.")
+    if creneau not in CRENEAUX_RDV:
+        erreurs.append("Veuillez choisir un créneau.")
+
+    date_souhaitee = None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_txt):
+        try:
+            date_souhaitee = date.fromisoformat(date_txt)
+        except ValueError:            # ex. 2026-02-31
+            pass
+    if date_souhaitee is None:
+        erreurs.append("La date souhaitée n'est pas valide.")
+    else:
+        aujourd_hui = date.today()
+        if date_souhaitee <= aujourd_hui:
+            erreurs.append("La date souhaitée doit être au plus tôt demain.")
+        elif date_souhaitee > aujourd_hui + timedelta(days=DELAI_MAX_RDV_JOURS):
+            erreurs.append(f"La date souhaitée doit être dans les {DELAI_MAX_RDV_JOURS} prochains jours.")
+        elif date_souhaitee.weekday() >= 5:      # 5 = samedi, 6 = dimanche
+            erreurs.append("Les conseillers ne reçoivent pas le week-end.")
+
+    if len(message) > LONGUEUR_MAX_MESSAGE_RDV:
+        erreurs.append(f"Le message est trop long ({LONGUEUR_MAX_MESSAGE_RDV} caractères max).")
+    return erreurs
 
 
 @app.route("/")
