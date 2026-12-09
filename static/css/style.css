@@ -739,3 +739,45 @@ body {
     cursor: pointer;
     font-family: inherit;
 }
+
+/* --- BOUTON DE DÉCONNEXION --- */
+.logout-form {
+    margin: 0;
+}
+
+.btn-logout {
+    background-color: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    padding: 10px 18px;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+
+.btn-logout:hover {
+    color: #dc2626;
+    border-color: #fca5a5;
+    background-color: #fef2f2;
+}
+
+.btn-logout:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px #fecaca;
+}
+
+/* --- EN-TÊTE DE LA PAGE COMPTES --- */
+.comptes-header {
+    margin-bottom: 16px;
+}
+
+.comptes-header .compte-title {
+    margin-bottom: 0;
+}
+
+.t-amount.neutral {
+    color: var(--text-muted);
+}

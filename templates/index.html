@@ -43,21 +43,15 @@
         <section class="card transactions-card">
             <h2 class="card-title">Derniers mouvements</h2>
             <div class="transaction-list">
+                {% for m in mouvements %}
                 <div class="transaction-item">
-                    <span class="t-name">Jean pierre</span>
-                    <span class="t-type">Virement instantané</span>
-                    <span class="t-amount negative">- 40,00 €</span>
+                    <span class="t-name">{{ m.nom }}</span>
+                    <span class="t-type">{{ m.detail }} · {{ m.date }}</span>
+                    <span class="t-amount {{ m.classe }}">{% if m.signe %}{{ m.signe }} {% endif %}{{ m.montant_cents | montant }}</span>
                 </div>
-                <div class="transaction-item">
-                    <span class="t-name">McDonalds</span>
-                    <span class="t-type">Paiement</span>
-                    <span class="t-amount negative">- 15,00 €</span>
-                </div>
-                <div class="transaction-item">
-                    <span class="t-name">Bourse régionale</span>
-                    <span class="t-type">Virement bancaire</span>
-                    <span class="t-amount positive">+ 105,00 €</span>
-                </div>
+                {% else %}
+                <p class="t-type">Aucun mouvement pour le moment.</p>
+                {% endfor %}
             </div>
         </section>
 

@@ -232,6 +232,47 @@ def comptes_du_client(user_id):
     finally:
         conn.close()
 
+def derniers_mouvements(user_id, limite=5):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT t.amount_cents, t.label, "
+            "       strftime('%d/%m/%Y', t.created_at, 'localtime') AS date_txt, "
+            "       fa.type AS from_type, ta.type AS to_type, "
+            "       fa.user_id AS from_user_id, ta.user_id AS to_user_id, "
+            "       fu.first_name AS from_prenom, fu.last_name AS from_nom, "
+            "       tu.first_name AS to_prenom, tu.last_name AS to_nom "
+            "FROM transfers t "
+            "JOIN accounts fa ON fa.id = t.from_account_id "
+            "JOIN accounts ta ON ta.id = t.to_account_id "
+            "JOIN users fu ON fu.id = fa.user_id "
+            "JOIN users tu ON tu.id = ta.user_id "
+            "WHERE fa.user_id = ? OR ta.user_id = ? "
+            "ORDER BY t.created_at DESC, t.id DESC "
+            "LIMIT ?",
+            (user_id, user_id, limite),
+        )
+        lignes = cursor.fetchall()
+    finally:
+        conn.close()
+
+    mouvements = []
+    for l in lignes:
+        if l["from_user_id"] == user_id and l["to_user_id"] == user_id:      # entre mes comptes
+            nom = "Entre vos comptes"
+            detail = f"{libelle_compte(l['from_type'])} → {libelle_compte(l['to_type'])}"
+            signe, classe = "", "neutral"
+        elif l["from_user_id"] == user_id:                                    # j'envoie
+            nom = f"{l['to_prenom']} {l['to_nom']}"
+            detail = l["label"] or "Virement"
+            signe, classe = "-", "negative"
+        else:                                                                 # je reçois
+            nom = f"{l['from_prenom']} {l['from_nom']}"
+            detail = l["label"] or "Virement"
+            signe, classe = "+", "positive"
+        mouvements.append({"nom": nom, "detail": detail, "date": l["date_txt"],
+                            "montant_cents": l["amount_cents"], "signe": signe, "classe": classe})
+    return mouvements
 
 @app.template_filter("montant")
 def formater_montant(centimes):
@@ -355,6 +396,7 @@ def accueil():
         solde_courant=compte_courant["balance_cents"] if compte_courant else 0,
         autres_comptes=[c for c in comptes if c["type"] != "checking"],
         date_du_jour=date.today().strftime("%d/%m/%Y"),
+        mouvements=derniers_mouvements(session["user_id"]),
     )
 
 
