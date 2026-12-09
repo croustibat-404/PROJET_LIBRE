@@ -6,6 +6,7 @@ import sqlite3
 from functools import wraps
 from pathlib import Path
 from datetime import date
+from decimal import Decimal
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
 request, session, url_for)
@@ -245,6 +246,25 @@ def formater_montant(centimes):
 def libelle_compte(type_compte):
     return LIBELLES_COMPTES.get(type_compte, type_compte)
 
+@app.context_processor
+def infos_utilisateur():
+    """Rend `user_name` ('Camille M') et `user_initiales` ('CM') disponibles dans TOUS les templates."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return {}
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT first_name, last_name FROM users WHERE id = ?", (user_id,))
+        ligne = cursor.fetchone()
+    finally:
+        conn.close()
+    if ligne is None:          # cookie resté après une régénération de la base
+        return {}
+    prenom, nom = ligne["first_name"].strip(), ligne["last_name"].strip()
+    return {
+        "user_name": f"{prenom} {nom[:1].upper()}",
+        "user_initiales": (prenom[:1] + nom[:1]).upper(),
+    }
 
 def nettoyer_numero_compte(numero_brut):
     return re.sub(r"\s+", "", (numero_brut or ""))
@@ -346,11 +366,10 @@ def login():
     mot_de_passe = request.form.get("password", "")
     user_id = verifier_identifiants(email, mot_de_passe)
     if user_id is None:
-        # Message unique : on ne dit pas si c'est l'e-mail ou le mot de passe qui est faux.
         flash("Identifiant ou mot de passe incorrect.", "error")
         return render_template("connexion.html"), 401
-    session.clear()                  # évite la fixation de session
-    session["user_id"] = user_id     # uniquement l'id : jamais le hash ni le mot de passe
+    session.clear()                  
+    session["user_id"] = user_id    
     flash("Connexion réussie !")
     return redirect(url_for("comptes"))
 
@@ -396,8 +415,8 @@ def register():
     if erreurs:
         return render_template("inscription.html", erreurs=erreurs, form=donnees), 400
 
-    flash(f"Compte créé ! Votre identifiant client est {numero_client}. "
-        "Notez-le : il vous servira à vous connecter.")
+    flash(f"Compte créé ! Votre adresse e-mail est {numero_client}. "
+        "Notez-la : elle vous servira à vous connecter.")
     return redirect(url_for("login"))
 
 
@@ -477,34 +496,67 @@ def beneficiaires():
         beneficiaires=liste,
     )
     
-@app.route("/virement", methods=["POST"])
+MONTANT_RE = re.compile(r"[0-9]{1,9}([.,][0-9]{1,2})?")
+ID_RE = re.compile(r"[0-9]{1,18}")
+
+
+def montant_en_centimes(saisie):
+    """'12,50' -> 1250. Lève VirementRefuse si la saisie n'est pas un montant valide."""
+    if not isinstance(saisie, str):
+        raise VirementRefuse("Montant invalide.")
+    saisie = saisie.strip()
+    if not MONTANT_RE.fullmatch(saisie):
+        raise VirementRefuse("Montant invalide. Exemple : 12,50")
+    centimes = int(Decimal(saisie.replace(",", ".")) * 100)
+    if centimes <= 0:
+        raise VirementRefuse("Le montant doit être supérieur à 0.")
+    return centimes
+
+
+def identifiant_depuis_formulaire(valeur):
+    if not ID_RE.fullmatch(valeur or ""):
+        raise VirementRefuse("Formulaire invalide.")
+    return int(valeur)
+
+
+def beneficiaires_pour_virement(user_id):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, first_name AS prenom, last_name AS nom, target_account_id "
+            "FROM beneficiaries WHERE user_id = ? AND target_account_id IS NOT NULL "
+            "ORDER BY first_name, last_name",
+            (user_id,),
+        )
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+@app.route("/virement", methods=["GET", "POST"])
 @login_required
 def virement():
-    user_id = session.get("user_id")
-    compte_source_id = request.form.get("compte_source")
-    compte_dest_id = request.form.get("destination")
-    montant_str = request.form.get("montant", "").replace(",", ".").strip()
-    motif = request.form.get("motif", "").strip()
-
-    try:
-        montant_cents = int(float(montant_str) * 100)
-    except ValueError:
-        flash("Le montant doit être un nombre valide.", "error")
-        return redirect(url_for("comptes"))
-
-    try:
-        virement_id = effectuer_virement(
-            user_id, compte_source_id, compte_dest_id, montant_cents, motif
-        )
-    except VirementRefuse as e:
-        flash(str(e), "error")
-        return redirect(url_for("comptes"))
-    except Exception:
-        flash("Une erreur est survenue lors du virement.", "error")
-        return redirect(url_for("comptes"))
-
-    flash(f"Virement effectué avec succès (ID : {virement_id}).", "success")
-    return redirect(url_for("comptes"))
+    user_id = session["user_id"]
+    statut = 200
+    if request.method == "POST":
+        try:
+            source = identifiant_depuis_formulaire(request.form.get("compte_source"))
+            destination = identifiant_depuis_formulaire(request.form.get("destination"))
+            montant = montant_en_centimes(request.form.get("montant", ""))
+            effectuer_virement(user_id, source, destination, montant, request.form.get("motif", ""))
+        except VirementRefuse as erreur:
+            flash(str(erreur), "error")
+            statut = 400
+        else:
+            flash("Virement effectué avec succès.", "success")
+            return redirect(url_for("comptes"))
+    return render_template(
+        "virement.html",
+        comptes=comptes_du_client(user_id),
+        beneficiaires=beneficiaires_pour_virement(user_id),
+        form=request.form,
+        preselection=request.args.get("beneficiaire", type=int),
+    ), statut
 
 
 if __name__ == "__main__":

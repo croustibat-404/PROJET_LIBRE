@@ -12,8 +12,9 @@
     <div class="logo">BankUqac</div>
     <div class="user-profile">
         {% if session.get("user_id") %}
-        <span class="user-name">{{ user_name | default('Tom P') }}</span>
-        <div class="avatar">TP</div>
+        <a href="{{ url_for('beneficiaires') }}" class="btn-secondary">Bénéficiaires</a>
+        <span class="user-name">{{ user_name | default('Client') }}</span>
+        <div class="avatar">{{ user_initiales | default('?') }}</div>
         <form action="{{ url_for('logout') }}" method="post" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-logout">Se déconnecter</button>

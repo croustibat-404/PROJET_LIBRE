@@ -10,7 +10,7 @@
     </div>
 </div>
 
-<form class="card" action="{{ url_for('virement') }}" method="post">
+<form class="card virement-form" action="{{ url_for('virement') }}" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
     <div class="form-group">
