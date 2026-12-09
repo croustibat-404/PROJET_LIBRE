@@ -323,6 +323,36 @@ def valider_rendez_vous(motif, canal, date_txt, creneau, message):
     return erreurs
 
 
+def ajouter_rendez_vous(user_id, motif, canal, date_txt, creneau, message):
+    """Enregistre une demande de rendez-vous (statut 'pending' par défaut en base)."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "INSERT INTO appointments "
+            "(user_id, subject, channel, preferred_date, time_slot, message) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_id, motif, canal, date_txt, creneau, message or None),   # vide -> NULL en base
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def rendez_vous_du_client(user_id):
+    """Demandes du client, la plus récente en premier."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, subject, channel, preferred_date, time_slot, message, status "
+            "FROM appointments WHERE user_id = ? ORDER BY created_at DESC, id DESC",
+            (user_id,),
+        )
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
 @app.route("/")
 @login_required
 def accueil():
