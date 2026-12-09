@@ -876,3 +876,28 @@ body {
 .rdv-list .empty-state {
     padding: 24px 0 8px;
 }
+
+/* --- RESPONSIVE PAGE CONSEILLER --- */
+@media (max-width: 1024px) {
+    .conseiller-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .conseiller-grid .card {
+        padding: 20px 16px;
+    }
+    .rdv-ligne {
+        grid-template-columns: 1fr;
+    }
+    .rdv-choix {
+        flex-direction: column;
+    }
+    .rdv-actions .btn-primary {
+        width: 100%;
+    }
+    .rdv-item-header {
+        align-items: flex-start;
+    }
+}
