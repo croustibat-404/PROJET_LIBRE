@@ -429,6 +429,40 @@ def comptes():
     return render_template("comptes.html", comptes=comptes_du_client(session["user_id"]))
 
 
+@app.route("/conseiller", methods=["GET", "POST"])
+@login_required
+def conseiller():
+    form, erreurs = {}, []
+    if request.method == "POST":
+        form = {cle: request.form.get(cle, "").strip()
+                for cle in ("motif", "canal", "date", "creneau", "message")}
+        erreurs = valider_rendez_vous(form["motif"], form["canal"], form["date"],
+                                      form["creneau"], form["message"])
+        if not erreurs:
+            # user_id pris dans la session : un client ne peut pas créer de demande au nom d'un autre.
+            ajouter_rendez_vous(session["user_id"], form["motif"], form["canal"], form["date"],
+                                form["creneau"], form["message"])
+            flash("Votre demande de rendez-vous a bien été envoyée. "
+                  "Un conseiller vous recontactera pour la confirmer.")
+            # Redirection après le POST : actualiser la page ne renvoie pas la demande une 2e fois.
+            return redirect(url_for("conseiller"))
+
+    aujourd_hui = date.today()
+    return render_template(
+        "conseiller.html",
+        active_page="conseiller",
+        erreurs=erreurs,
+        form=form,
+        motifs=MOTIFS_RDV,
+        canaux=CANAUX_RDV,
+        creneaux=CRENEAUX_RDV,
+        date_min=(aujourd_hui + timedelta(days=1)).isoformat(),
+        date_max=(aujourd_hui + timedelta(days=DELAI_MAX_RDV_JOURS)).isoformat(),
+        delai_max=DELAI_MAX_RDV_JOURS,
+        longueur_max_message=LONGUEUR_MAX_MESSAGE_RDV,
+    ), 400 if erreurs else 200
+
+
 @app.route("/inscription", methods=["GET", "POST"])
 def register():
     if request.method == "GET":
