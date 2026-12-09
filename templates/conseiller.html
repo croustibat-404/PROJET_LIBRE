@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Conseiller{% endblock %}
+
+{% block content %}
+<div class="conseiller-page">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Prendre contact avec un conseiller</h1>
+            <p class="page-subtitle">Demandez un rendez-vous : votre conseiller vous recontacte pour le confirmer.</p>
+        </div>
+    </div>
+
+    <div class="conseiller-grid">
+        <!-- Formulaire de demande de rendez-vous -->
+        <section class="card rdv-form-card">
+            <h2 class="card-title">Nouvelle demande</h2>
+
+            <form class="rdv-form" action="{{ url_for('conseiller') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                {% if erreurs %}
+                <ul class="form-error rdv-errors" role="alert">
+                    {% for e in erreurs %}<li>{{ e }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="motifInput">Motif du rendez-vous</label>
+                    <select id="motifInput" name="motif" required>
+                        <option value="" disabled {% if not form.get('motif') %}selected{% endif %}>Choisissez un motif</option>
+                        {% for cle, libelle in motifs.items() %}
+                        <option value="{{ cle }}" {% if form.get('motif') == cle %}selected{% endif %}>{{ libelle }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <fieldset class="form-group rdv-canaux">
+                    <legend>Mode de rendez-vous</legend>
+                    <div class="rdv-choix">
+                        {% for cle, libelle in canaux.items() %}
+                        <label class="rdv-choix-item">
+                            <input type="radio" name="canal" value="{{ cle }}" required
+                                   {% if form.get('canal', 'agence') == cle %}checked{% endif %}>
+                            <span>{{ libelle }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                <div class="rdv-ligne">
+                    <div class="form-group">
+                        <label for="dateInput">Date souhaitée</label>
+                        <input type="date" id="dateInput" name="date" required
+                               min="{{ date_min }}" max="{{ date_max }}" value="{{ form.get('date', '') }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="creneauInput">Créneau</label>
+                        <select id="creneauInput" name="creneau" required>
+                            {% for cle, libelle in creneaux.items() %}
+                            <option value="{{ cle }}" {% if form.get('creneau') == cle %}selected{% endif %}>{{ libelle }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <p class="rdv-aide">Du lundi au vendredi, entre demain et les {{ delai_max }} prochains jours.</p>
+
+                <div class="form-group">
+                    <label for="messageInput">Message (optionnel)</label>
+                    <textarea id="messageInput" name="message" rows="4" maxlength="{{ longueur_max_message }}"
+                              placeholder="Précisez votre demande pour que votre conseiller la prépare.">{{ form.get('message', '') }}</textarea>
+                </div>
+
+                <div class="rdv-actions">
+                    <button type="submit" class="btn-primary btn-compact">Envoyer la demande</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
