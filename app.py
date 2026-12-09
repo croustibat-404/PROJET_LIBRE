@@ -56,6 +56,32 @@ def ouvrir_bdd():
     cursor.execute("PRAGMA foreign_keys = ON;")
     return conn, cursor
 
+@app.context_processor
+def profil_utilisateur_connecte():
+    """Renvoie le nom de l'utilisateur connecté"""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return {}
+
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT first_name, last_name FROM users WHERE id = ?",
+            (user_id,),
+        )
+        utilisateur = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if utilisateur is None:
+        return {"user_name": "Client", "user_initials": "?"}
+
+    prenom = utilisateur["first_name"].strip()
+    nom = utilisateur["last_name"].strip()
+    initiales = f"{prenom[:1]}{nom[:1]}".upper() or "?"
+    nom_affiche = f"{prenom} {nom[:1].upper()}".strip() or "Client"
+    return {"user_name": nom_affiche, "user_initials": initiales}
+
 def crea_table_bdd():
     conn, cursor = ouvrir_bdd()
     try:
