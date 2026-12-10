@@ -276,6 +276,16 @@ def date_fr(date_iso):
         return date_iso
 
 
+@app.template_filter("categorie_actu")
+def categorie_actu(categorie):
+    return CATEGORIES_ACTU.get(categorie, categorie)
+
+
+@app.template_filter("icone_actu")
+def icone_actu(categorie):
+    return ICONES_ACTU.get(categorie, "📰")
+
+
 def nettoyer_numero_compte(numero_brut):
     return re.sub(r"\s+", "", (numero_brut or ""))
 
@@ -530,6 +540,16 @@ def conseiller():
         longueur_max_message=LONGUEUR_MAX_MESSAGE_RDV,
         rendez_vous=rendez_vous_du_client(session["user_id"]),
     ), 400 if erreurs else 200
+
+
+@app.route("/actualites")
+def actualites():
+    # Page publique : pas de @login_required, les actualités sont visibles sans être connecté.
+    return render_template(
+        "actualites.html",
+        active_page="actualites",
+        actualites=recuperer_actualites(),
+    )
 
 
 @app.route("/inscription", methods=["GET", "POST"])
