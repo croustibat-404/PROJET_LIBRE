@@ -44,6 +44,17 @@ STATUTS_RDV = {"pending": "En attente", "confirmed": "Confirmé", "cancelled": "
 LONGUEUR_MAX_MESSAGE_RDV = 1000
 DELAI_MAX_RDV_JOURS = 90       # on ne peut pas demander un rendez-vous plus de 3 mois à l'avance
 
+# Actualités : catégorie stockée en base
+# Les clés doivent correspondre au CHECK de la table news (bdd/schema.sql).
+CATEGORIES_ACTU = {
+    "carte": "Carte bancaire",
+    "epargne": "Épargne et marchés",
+    "securite": "Sécurité",
+    "banque": "Vie de la banque",
+}
+ICONES_ACTU = {"carte": "💳", "epargne": "📈", "securite": "🔒", "banque": "🏛️"}
+NB_ACTUALITES_ACCUEIL = 3      # nombre d'actualités affichées sur la page d'accueil
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
