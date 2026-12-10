@@ -652,7 +652,7 @@ def profil():
         profil=donnes_profil,
     )
 
-@app.route("/modifier_password", methods=["GET", "POST"])
+@app.route("/modifier_mdp", methods=["GET", "POST"])
 @login_required
 def modifier_mot_de_passe():
     user_id = session.get("user_id")
