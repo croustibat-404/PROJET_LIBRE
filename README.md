@@ -106,7 +106,7 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
 
 ## Comptes démos
 - Des comptes démos sont présents :
-- camille.martin@exemple.com
+- camille.martin@example.com
 - lucas.bernard@example.com
 - emma.dubois@example.com
 - Leur mdp sont : demo12345
