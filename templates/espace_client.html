@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Mon espace client{% endblock %}
+
+{% block content %}
+<div class="profile-page">
+    <header class="page-header">
+        <div>
+            <h1 class="page-title">Mon espace client</h1>
+            <p class="page-subtitle">Consultez les informations associées à votre profil BankUqac.</p>
+        </div>
+        <a href="{{ url_for('comptes') }}" class="btn-primary btn-compact">Voir mes comptes</a>
+    </header>
+
+    <section class="card profile-summary" aria-labelledby="profile-summary-title">
+        <div class="profile-avatar" aria-hidden="true">
+            {{ profil["first_name"][:1] | upper }}{{ profil["last_name"][:1] | upper }}
+        </div>
+        <div class="profile-summary-text">
+            <p class="profile-eyebrow">Profil client</p>
+            <h2 id="profile-summary-title">{{ profil["first_name"] }} {{ profil["last_name"] }}</h2>
+            <p class="profile-client-number">Numéro de client : <strong>{{ profil["client_number"] }}</strong></p>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="personal-info-title">
+        <div class="profile-section-heading">
+            <div>
+                <h2 class="card-title" id="personal-info-title">Mes informations personnelles</h2>
+                <p class="profile-section-description">Ces informations sont enregistrées dans votre dossier client.</p>
+            </div>
+        </div>
+
+        <dl class="profile-details-grid">
+            <div class="profile-detail">
+                <dt class="profile-detail-label">Prénom</dt>
+                <dd class="profile-detail-value">{{ profil["first_name"] }}</dd>
+            </div>
+            <div class="profile-detail">
+                <dt class="profile-detail-label">Nom</dt>
+                <dd class="profile-detail-value">{{ profil["last_name"] }}</dd>
+            </div>
+            <div class="profile-detail">
+                <dt class="profile-detail-label">Adresse e-mail</dt>
+                <dd class="profile-detail-value">{{ profil["email"] }}</dd>
+            </div>
+            <div class="profile-detail">
+                <dt class="profile-detail-label">Téléphone</dt>
+                <dd class="profile-detail-value">{{ profil["phone"] or "Non renseigné" }}</dd>
+            </div>
+            <div class="profile-detail profile-detail-wide">
+                <dt class="profile-detail-label">Date de création du profil</dt>
+                <dd class="profile-detail-value">{{ profil["created_at"] }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="card profile-security-card" aria-labelledby="security-title">
+        <div>
+            <h2 class="card-title" id="security-title">Sécurité du compte</h2>
+            <p class="profile-section-description">
+                Pour protéger votre espace client, choisissez un mot de passe personnel et ne le partagez pas.
+            </p>
+        </div>
+        <a href="{{ url_for('modifier_mot_de_passe') }}" class="btn-secondary">Modifier mon mot de passe</a>
+    </section>
+</div>
+{% endblock %}
