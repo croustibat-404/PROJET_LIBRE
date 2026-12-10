@@ -552,6 +552,15 @@ def actualites():
     )
 
 
+@app.route("/actualites/<int:actualite_id>")
+def actualite(actualite_id):
+    # <int:...> : Flask refuse déjà tout ce qui n'est pas un nombre (404).
+    article = actualite_par_id(actualite_id)
+    if article is None:
+        abort(404)               # inexistante ou pas encore publiée
+    return render_template("actualite.html", active_page="actualites", actualite=article)
+
+
 @app.route("/inscription", methods=["GET", "POST"])
 def register():
     if request.method == "GET":

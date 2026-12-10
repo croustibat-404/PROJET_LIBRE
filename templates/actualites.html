@@ -21,8 +21,11 @@
                     <span class="actu-date">{{ a["published_at"] | date_fr }}</span>
                 </div>
             </div>
-            <h2 class="actu-titre">{{ a["title"] }}</h2>
+            <h2 class="actu-titre">
+                <a href="{{ url_for('actualite', actualite_id=a['id']) }}">{{ a["title"] }}</a>
+            </h2>
             <p class="actu-resume">{{ a["summary"] }}</p>
+            <a href="{{ url_for('actualite', actualite_id=a['id']) }}" class="actu-lien">Lire la suite →</a>
         </article>
         {% else %}
         <div class="card empty-state">
