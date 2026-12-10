@@ -467,6 +467,7 @@ def accueil():
     compte_courant = next((c for c in comptes if c["type"] == "checking"), None)
     return render_template(
         "index.html",
+        actualites=recuperer_actualites(limite=NB_ACTUALITES_ACCUEIL),
         solde_courant=compte_courant["balance_cents"] if compte_courant else 0,
         autres_comptes=[c for c in comptes if c["type"] != "checking"],
         date_du_jour=date.today().strftime("%d/%m/%Y"),
