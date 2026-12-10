@@ -648,7 +648,7 @@ def login():
     session.clear()
     session["user_id"] = user_id
     flash("Connexion réussie !")
-    return redirect(url_for("comptes"))
+    return redirect(url_for("accueil"))
 
 
 @app.route("/deconnexion", methods=["POST"])
