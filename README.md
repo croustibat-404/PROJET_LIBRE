@@ -84,6 +84,8 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
 | `/comptes` | Mes comptes | oui |
 | `/beneficiaires` | Liste et ajout de bénéficiaires | oui |
 | `/conseiller` | Prise de rendez-vous avec un conseiller | oui |
+| `/actualites` | Liste des actualités de la banque | non |
+| `/actualites/<id>` | Détail d'une actualité | non |
 
 ### Prendre contact avec un conseiller
 
@@ -93,6 +95,19 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
 - Les demandes sont enregistrées dans la table `appointments` avec le statut « En attente »,
   et la liste « Mes demandes » affiche celles du client connecté.
 - La table est créée automatiquement au lancement du site : pas besoin de supprimer `bdd/bdd.db`.
+
+### Actualités
+
+- Les actualités sont dans la table `news` et sont ajoutées par le script de données :
+
+  ```bash
+  python seed.py
+  ```
+
+  Rejouable sans risque : une actualité dont le titre existe déjà est ignorée.
+  Pour en ajouter une, compléter la liste `ACTUALITES_DEMO` de `seed.py` puis relancer le script.
+- Les pages sont publiques (pas besoin d'être connecté). Les 3 plus récentes s'affichent aussi sur l'accueil.
+- Une actualité datée dans le futur reste cachée jusqu'à sa date de publication.
 
 ## Règles d'équipe
 
