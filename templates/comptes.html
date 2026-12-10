@@ -3,7 +3,10 @@
 {% block title %}Mes comptes{% endblock %}
  
 {% block content %}
-<div class="compte-title">Mes comptes</div>
+<div class="page-header comptes-header">
+    <div class="compte-title">Mes comptes</div>
+    <a href="{{ url_for('virement') }}" class="btn-primary btn-compact">Faire un virement</a>
+</div>  
 {% for c in comptes %}
 <section class="card compte">
     <h2 class="card-title">{{ c["type"] | libelle_compte }}</h2>

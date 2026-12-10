@@ -6,6 +6,7 @@ import sqlite3
 from functools import wraps
 from pathlib import Path
 from datetime import date, timedelta
+from decimal import Decimal
 
 from flask import (Flask, abort, flash, jsonify, redirect, render_template,
 request, session, url_for)
@@ -180,6 +181,61 @@ def creer_utilisateur(donnees, mot_de_passe):
     finally:
         conn.close()
         
+class VirementRefuse(Exception):
+    """Refus métier : le message peut être montré à l'utilisateur."""
+
+
+MOTIF_MAX = 140
+
+
+def effectuer_virement(user_id, compte_source_id, compte_dest_id, montant_cents, motif=""):
+    """Débite le compte source, crédite le destinataire, enregistre dans `transfers`.
+    Retourne l'id du virement. Lève VirementRefuse pour tout refus métier."""
+
+    if not isinstance(montant_cents, int) or montant_cents <= 0:
+        raise VirementRefuse("Le montant doit être un entier positif.")
+    if compte_source_id == compte_dest_id:
+        raise VirementRefuse("Le compte source et le compte destinataire doivent être différents.")
+    motif = motif.strip()
+    if len(motif) > MOTIF_MAX:
+        raise VirementRefuse(f"Le motif ne peut pas dépasser {MOTIF_MAX} caractères.")
+
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("BEGIN IMMEDIATE")   # verrou : personne d'autre n'écrit pendant le virement
+
+        compte = cursor.execute("SELECT id, type, balance_cents FROM accounts WHERE id = ? AND user_id = ?", (compte_source_id, user_id))
+
+        compte = cursor.fetchone()
+        if compte is None:
+            raise VirementRefuse("Compte source introuvable ou non autorisé.")
+        destinataire_aut = cursor.execute("SELECT id FROM accounts WHERE id = ? AND (user_id = ? OR id IN (SELECT target_account_id FROM beneficiaries WHERE user_id = ?))", (compte_dest_id, user_id, user_id))
+        destinataire = destinataire_aut.fetchone()
+        if destinataire is None:
+            raise VirementRefuse("Compte destinataire introuvable ou non autorisé.")
+        type_source = compte["type"]
+        if type_source == "savings":
+            cursor.execute("SELECT user_id FROM accounts WHERE id = ?", (compte_dest_id,))
+            destinataire_user_id = cursor.fetchone()["user_id"]
+            if destinataire_user_id != user_id:
+                raise VirementRefuse("Les virements depuis un Livret A ne peuvent se faire que vers vos propres comptes.")
+        cursor.execute("UPDATE accounts SET balance_cents = balance_cents - ? WHERE id = ? AND balance_cents >= ?", (montant_cents, compte_source_id, montant_cents))
+        if cursor.rowcount != 1:
+            raise VirementRefuse("Solde insuffisant.")
+        cursor.execute("UPDATE accounts SET balance_cents = balance_cents + ? WHERE id = ?", (montant_cents, compte_dest_id))
+        if cursor.rowcount != 1:
+            raise VirementRefuse("Erreur lors du crédit du compte destinataire.")
+        transfer_data = (compte_source_id, compte_dest_id, montant_cents, motif or None, 'completed')
+        cursor.execute("INSERT INTO transfers (from_account_id, to_account_id, amount_cents, label, status) VALUES (?, ?, ?, ?, ?)", transfer_data)
+        virement_id = cursor.lastrowid
+
+        conn.commit()       # UN SEUL commit, tout à la fin
+        return virement_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 # Hash factice : on fait le même calcul même si l'e-mail n'existe pas, pour que le temps
 # de réponse ne révèle pas quelles adresses sont inscrites.
 DUMMY_HASH = generate_password_hash("dummy")
@@ -221,6 +277,47 @@ def comptes_du_client(user_id):
     finally:
         conn.close()
 
+def derniers_mouvements(user_id, limite=5):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT t.amount_cents, t.label, "
+            "       strftime('%d/%m/%Y', t.created_at, 'localtime') AS date_txt, "
+            "       fa.type AS from_type, ta.type AS to_type, "
+            "       fa.user_id AS from_user_id, ta.user_id AS to_user_id, "
+            "       fu.first_name AS from_prenom, fu.last_name AS from_nom, "
+            "       tu.first_name AS to_prenom, tu.last_name AS to_nom "
+            "FROM transfers t "
+            "JOIN accounts fa ON fa.id = t.from_account_id "
+            "JOIN accounts ta ON ta.id = t.to_account_id "
+            "JOIN users fu ON fu.id = fa.user_id "
+            "JOIN users tu ON tu.id = ta.user_id "
+            "WHERE fa.user_id = ? OR ta.user_id = ? "
+            "ORDER BY t.created_at DESC, t.id DESC "
+            "LIMIT ?",
+            (user_id, user_id, limite),
+        )
+        lignes = cursor.fetchall()
+    finally:
+        conn.close()
+
+    mouvements = []
+    for l in lignes:
+        if l["from_user_id"] == user_id and l["to_user_id"] == user_id:      # entre mes comptes
+            nom = "Entre vos comptes"
+            detail = f"{libelle_compte(l['from_type'])} → {libelle_compte(l['to_type'])}"
+            signe, classe = "", "neutral"
+        elif l["from_user_id"] == user_id:                                    # j'envoie
+            nom = f"{l['to_prenom']} {l['to_nom']}"
+            detail = l["label"] or "Virement"
+            signe, classe = "-", "negative"
+        else:                                                                 # je reçois
+            nom = f"{l['from_prenom']} {l['from_nom']}"
+            detail = l["label"] or "Virement"
+            signe, classe = "+", "positive"
+        mouvements.append({"nom": nom, "detail": detail, "date": l["date_txt"],
+                            "montant_cents": l["amount_cents"], "signe": signe, "classe": classe})
+    return mouvements
 
 @app.template_filter("montant")
 def formater_montant(centimes):
@@ -235,6 +332,25 @@ def formater_montant(centimes):
 def libelle_compte(type_compte):
     return LIBELLES_COMPTES.get(type_compte, type_compte)
 
+@app.context_processor
+def infos_utilisateur():
+    """Rend `user_name` ('Camille M') et `user_initiales` ('CM') disponibles dans TOUS les templates."""
+    user_id = session.get("user_id")
+    if user_id is None:
+        return {}
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT first_name, last_name FROM users WHERE id = ?", (user_id,))
+        ligne = cursor.fetchone()
+    finally:
+        conn.close()
+    if ligne is None:          # cookie resté après une régénération de la base
+        return {}
+    prenom, nom = ligne["first_name"].strip(), ligne["last_name"].strip()
+    return {
+        "user_name": f"{prenom} {nom[:1].upper()}",
+        "user_initiales": (prenom[:1] + nom[:1]).upper(),
+    }
 
 @app.template_filter("libelle_motif")
 def libelle_motif(motif):
@@ -450,7 +566,7 @@ def changer_mdp(user_id, ancien_mdp, nouveau_mdp, confirmation):
     except sqlite3.Error:
         return ["Une erreur est survenue lors de la mise à jour du mot de passe."]
     finally:
-        conn.close()    
+        conn.close()
 
 @app.route("/")
 @login_required
@@ -462,6 +578,7 @@ def accueil():
         solde_courant=compte_courant["balance_cents"] if compte_courant else 0,
         autres_comptes=[c for c in comptes if c["type"] != "checking"],
         date_du_jour=date.today().strftime("%d/%m/%Y"),
+        mouvements=derniers_mouvements(session["user_id"]),
     )
 
 
@@ -473,11 +590,10 @@ def login():
     mot_de_passe = request.form.get("password", "")
     user_id = verifier_identifiants(email, mot_de_passe)
     if user_id is None:
-        # Message unique : on ne dit pas si c'est l'e-mail ou le mot de passe qui est faux.
         flash("Identifiant ou mot de passe incorrect.", "error")
         return render_template("connexion.html"), 401
-    session.clear()                  # évite la fixation de session
-    session["user_id"] = user_id     # uniquement l'id : jamais le hash ni le mot de passe
+    session.clear()
+    session["user_id"] = user_id
     flash("Connexion réussie !")
     return redirect(url_for("comptes"))
 
@@ -558,12 +674,13 @@ def register():
     if erreurs:
         return render_template("inscription.html", erreurs=erreurs, form=donnees), 400
 
-    flash(f"Compte créé ! Votre identifiant client est {numero_client}. "
-        "Notez-le : il vous servira à vous connecter.")
+    flash(f"Compte créé ! Votre adresse e-mail est {numero_client}. "
+        "Notez-la : elle vous servira à vous connecter.")
     return redirect(url_for("login"))
 
 
 @app.route("/beneficiaires", methods=["GET", "POST"])
+@login_required
 def beneficiaires():
     user_id = session.get("user_id")
 
@@ -637,7 +754,10 @@ def beneficiaires():
         active_page="beneficiaires",
         beneficiaires=liste,
     )
-    
+
+MONTANT_RE = re.compile(r"[0-9]{1,9}([.,][0-9]{1,2})?")
+ID_RE = re.compile(r"[0-9]{1,18}")
+
 @app.route("/profil", methods=["GET"])
 @login_required
 def profil():
@@ -658,7 +778,66 @@ def modifier_mot_de_passe():
     user_id = session.get("user_id")
     if request.method == "GET":
         return render_template("modifier_mot_de_passe.html", active_page="espace", erreurs=[], form={})
-    
+
+
+
+def montant_en_centimes(saisie):
+    """'12,50' -> 1250. Lève VirementRefuse si la saisie n'est pas un montant valide."""
+    if not isinstance(saisie, str):
+        raise VirementRefuse("Montant invalide.")
+    saisie = saisie.strip()
+    if not MONTANT_RE.fullmatch(saisie):
+        raise VirementRefuse("Montant invalide. Exemple : 12,50")
+    centimes = int(Decimal(saisie.replace(",", ".")) * 100)
+    if centimes <= 0:
+        raise VirementRefuse("Le montant doit être supérieur à 0.")
+    return centimes
+
+
+def identifiant_depuis_formulaire(valeur):
+    if not ID_RE.fullmatch(valeur or ""):
+        raise VirementRefuse("Formulaire invalide.")
+    return int(valeur)
+
+
+def beneficiaires_pour_virement(user_id):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, first_name AS prenom, last_name AS nom, target_account_id "
+            "FROM beneficiaries WHERE user_id = ? AND target_account_id IS NOT NULL "
+            "ORDER BY first_name, last_name",
+            (user_id,),
+        )
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+@app.route("/virement", methods=["GET", "POST"])
+@login_required
+def virement():
+    user_id = session["user_id"]
+    statut = 200
+    if request.method == "POST":
+        try:
+            source = identifiant_depuis_formulaire(request.form.get("compte_source"))
+            destination = identifiant_depuis_formulaire(request.form.get("destination"))
+            montant = montant_en_centimes(request.form.get("montant", ""))
+            effectuer_virement(user_id, source, destination, montant, request.form.get("motif", ""))
+        except VirementRefuse as erreur:
+            flash(str(erreur), "error")
+            statut = 400
+        else:
+            flash("Virement effectué avec succès.", "success")
+            return redirect(url_for("comptes"))
+    return render_template(
+        "virement.html",
+        comptes=comptes_du_client(user_id),
+        beneficiaires=beneficiaires_pour_virement(user_id),
+        form=request.form,
+        preselection=request.args.get("beneficiaire", type=int),
+    ), statut
 
 
 if __name__ == "__main__":
