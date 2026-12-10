@@ -60,28 +60,19 @@
     <aside class="card news-card">
         <h2 class="card-title">Actualités</h2>
         <div class="news-list">
+            {% for a in actualites %}
             <article class="news-item">
-                <div class="news-icon">💳</div>
+                <div class="news-icon">{{ a["category"] | icone_actu }}</div>
                 <div class="news-text">
-                    <h3>Nouvelles fonctionnalités carte</h3>
-                    <p>Découvrez le paiement sans contact plafonné personnalisable directement depuis votre espace.</p>
+                    <h3><a href="{{ url_for('actualite', actualite_id=a['id']) }}">{{ a["title"] }}</a></h3>
+                    <p>{{ a["summary"] }}</p>
                 </div>
             </article>
-            <article class="news-item">
-                <div class="news-icon">📈</div>
-                <div class="news-text">
-                    <h3>Point sur les marchés</h3>
-                    <p>Analyse hebdomadaire des taux d'épargne et des nouveaux livrets disponibles.</p>
-                </div>
-            </article>
-            <article class="news-item">
-                <div class="news-icon">🔒</div>
-                <div class="news-text">
-                    <h3>Sécurité renforcée</h3>
-                    <p>Activez l'authentification biométrique pour valider vos virements instantanés.</p>
-                </div>
-            </article>
+            {% else %}
+            <p class="news-vide">Aucune actualité pour le moment.</p>
+            {% endfor %}
         </div>
+        <a href="{{ url_for('actualites') }}" class="news-tout">Voir toutes les actualités →</a>
     </aside>
 </div>
 {% endblock %}

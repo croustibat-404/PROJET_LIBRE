@@ -46,7 +46,7 @@
                 <span>Conseiller</span>
                 <span class="icon">💬</span>
             </a>
-            <a href="#" class="nav-item {% if active_page == 'actualites' %}active{% endif %}">
+            <a href="{{ url_for('actualites') }}" class="nav-item {% if active_page == 'actualites' %}active{% endif %}">
                 <span>Actualités</span>
                 <span class="icon">📰</span>
             </a>

@@ -45,6 +45,17 @@ STATUTS_RDV = {"pending": "En attente", "confirmed": "Confirmé", "cancelled": "
 LONGUEUR_MAX_MESSAGE_RDV = 1000
 DELAI_MAX_RDV_JOURS = 90       # on ne peut pas demander un rendez-vous plus de 3 mois à l'avance
 
+# Actualités : catégorie stockée en base
+# Les clés doivent correspondre au CHECK de la table news (bdd/schema.sql).
+CATEGORIES_ACTU = {
+    "carte": "Carte bancaire",
+    "epargne": "Épargne et marchés",
+    "securite": "Sécurité",
+    "banque": "Vie de la banque",
+}
+ICONES_ACTU = {"carte": "💳", "epargne": "📈", "securite": "🔒", "banque": "🏛️"}
+NB_ACTUALITES_ACCUEIL = 3      # nombre d'actualités affichées sur la page d'accueil
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-me")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -381,6 +392,16 @@ def date_fr(date_iso):
         return date_iso
 
 
+@app.template_filter("categorie_actu")
+def categorie_actu(categorie):
+    return CATEGORIES_ACTU.get(categorie, categorie)
+
+
+@app.template_filter("icone_actu")
+def icone_actu(categorie):
+    return ICONES_ACTU.get(categorie, "📰")
+
+
 def nettoyer_numero_compte(numero_brut):
     return re.sub(r"\s+", "", (numero_brut or ""))
 
@@ -568,6 +589,37 @@ def changer_mdp(user_id, ancien_mdp, nouveau_mdp, confirmation):
     finally:
         conn.close()
 
+def recuperer_actualites(limite=None):
+    """Actualités déjà publiées, la plus récente en premier.
+    Une actualité datée dans le futur reste cachée jusqu'à sa date de publication."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        requete = ("SELECT id, title, summary, category, published_at FROM news "
+                   "WHERE published_at <= ? ORDER BY published_at DESC, id DESC")
+        parametres = [date.today().isoformat()]
+        if limite is not None:
+            requete += " LIMIT ?"
+            parametres.append(limite)
+        cursor.execute(requete, parametres)
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+def actualite_par_id(actualite_id):
+    """Une actualité publiée, ou None si elle n'existe pas (ou pas encore)."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, title, summary, content, category, published_at FROM news "
+            "WHERE id = ? AND published_at <= ?",
+            (actualite_id, date.today().isoformat()),
+        )
+        return cursor.fetchone()
+    finally:
+        conn.close()
+
+
 @app.route("/")
 @login_required
 def accueil():
@@ -575,6 +627,7 @@ def accueil():
     compte_courant = next((c for c in comptes if c["type"] == "checking"), None)
     return render_template(
         "index.html",
+        actualites=recuperer_actualites(limite=NB_ACTUALITES_ACCUEIL),
         solde_courant=compte_courant["balance_cents"] if compte_courant else 0,
         autres_comptes=[c for c in comptes if c["type"] != "checking"],
         date_du_jour=date.today().strftime("%d/%m/%Y"),
@@ -648,6 +701,25 @@ def conseiller():
         longueur_max_message=LONGUEUR_MAX_MESSAGE_RDV,
         rendez_vous=rendez_vous_du_client(session["user_id"]),
     ), 400 if erreurs else 200
+
+
+@app.route("/actualites")
+def actualites():
+    # Page publique : pas de @login_required, les actualités sont visibles sans être connecté.
+    return render_template(
+        "actualites.html",
+        active_page="actualites",
+        actualites=recuperer_actualites(),
+    )
+
+
+@app.route("/actualites/<int:actualite_id>")
+def actualite(actualite_id):
+    # <int:...> : Flask refuse déjà tout ce qui n'est pas un nombre (404).
+    article = actualite_par_id(actualite_id)
+    if article is None:
+        abort(404)               # inexistante ou pas encore publiée
+    return render_template("actualite.html", active_page="actualites", actualite=article)
 
 
 @app.route("/inscription", methods=["GET", "POST"])

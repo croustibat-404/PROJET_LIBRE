@@ -72,3 +72,17 @@ CREATE TABLE IF NOT EXISTS appointments (
     );
 
 CREATE INDEX IF NOT EXISTS idx_appointments_user ON appointments(user_id, created_at);
+
+-- Actualités de la banque : page publique, remplies par seed.py
+CREATE TABLE IF NOT EXISTS news (
+                                    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+                                    title           TEXT    NOT NULL UNIQUE,             -- unique : seed.py peut être relancé sans doublon
+    summary         TEXT    NOT NULL,                            -- texte court affiché dans les listes
+    content         TEXT    NOT NULL,                            -- texte complet (page de détail)
+    category        TEXT    NOT NULL
+    CHECK (category IN ('carte', 'epargne', 'securite', 'banque')),
+    published_at    TEXT    NOT NULL,                            -- format AAAA-MM-JJ
+    created_at      TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+CREATE INDEX IF NOT EXISTS idx_news_published ON news(published_at);
