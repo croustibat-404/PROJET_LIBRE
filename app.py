@@ -419,6 +419,37 @@ def rendez_vous_du_client(user_id):
         conn.close()
 
 
+def recuperer_actualites(limite=None):
+    """Actualités déjà publiées, la plus récente en premier.
+    Une actualité datée dans le futur reste cachée jusqu'à sa date de publication."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        requete = ("SELECT id, title, summary, category, published_at FROM news "
+                   "WHERE published_at <= ? ORDER BY published_at DESC, id DESC")
+        parametres = [date.today().isoformat()]
+        if limite is not None:
+            requete += " LIMIT ?"
+            parametres.append(limite)
+        cursor.execute(requete, parametres)
+        return cursor.fetchall()
+    finally:
+        conn.close()
+
+
+def actualite_par_id(actualite_id):
+    """Une actualité publiée, ou None si elle n'existe pas (ou pas encore)."""
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT id, title, summary, content, category, published_at FROM news "
+            "WHERE id = ? AND published_at <= ?",
+            (actualite_id, date.today().isoformat()),
+        )
+        return cursor.fetchone()
+    finally:
+        conn.close()
+
+
 @app.route("/")
 @login_required
 def accueil():
