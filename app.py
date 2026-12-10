@@ -227,7 +227,7 @@ def effectuer_virement(user_id, compte_source_id, compte_dest_id, montant_cents,
             raise VirementRefuse("Erreur lors du crédit du compte destinataire.")
         transfer_data = (compte_source_id, compte_dest_id, montant_cents, motif or None, 'completed')
         cursor.execute("INSERT INTO transfers (from_account_id, to_account_id, amount_cents, label, status) VALUES (?, ?, ?, ?, ?)", transfer_data)
-        virement_id = cursor.lastrowid  
+        virement_id = cursor.lastrowid
 
         conn.commit()       # UN SEUL commit, tout à la fin
         return virement_id
@@ -523,6 +523,50 @@ def rendez_vous_du_client(user_id):
     finally:
         conn.close()
 
+def recuperer_profil(user_id):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute(
+            "SELECT first_name, last_name, email, phone, client_number, created_at FROM users WHERE id = ?", (user_id,),
+        )
+        profil = cursor.fetchone()
+        if profil is None:
+            return None
+        return {
+            "first_name": profil["first_name"],
+            "last_name": profil["last_name"],
+            "email": profil["email"],
+            "phone": profil["phone"] or "",
+            "client_number": profil["client_number"],
+            "created_at": profil["created_at"],
+        }
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+
+def changer_mdp(user_id, ancien_mdp, nouveau_mdp, confirmation):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,),)
+        ligne = cursor.fetchone()
+        if ligne is None:
+            return ["Utilisateur introuvable."]
+        if not check_password_hash(ligne["password_hash"], ancien_mdp):
+            return ["L'ancien mot de passe est incorrect."]
+        if nouveau_mdp != confirmation:
+            return ["Le nouveau mot de passe et sa confirmation ne correspondent pas."]
+        if not LONGUEUR_MIN_MDP <= len(nouveau_mdp) <= LONGUEUR_MAX_MDP:
+            return [f"Le mot de passe doit contenir entre {LONGUEUR_MIN_MDP} "
+                    f"et {LONGUEUR_MAX_MDP} caractères."]
+        nouveau_hash = generate_password_hash(nouveau_mdp)
+        cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (nouveau_hash, user_id))
+        conn.commit()
+        return []
+    except sqlite3.Error:
+        return ["Une erreur est survenue lors de la mise à jour du mot de passe."]
+    finally:
+        conn.close()
 
 @app.route("/")
 @login_required
@@ -548,8 +592,8 @@ def login():
     if user_id is None:
         flash("Identifiant ou mot de passe incorrect.", "error")
         return render_template("connexion.html"), 401
-    session.clear()                  
-    session["user_id"] = user_id    
+    session.clear()
+    session["user_id"] = user_id
     flash("Connexion réussie !")
     return redirect(url_for("comptes"))
 
@@ -710,9 +754,31 @@ def beneficiaires():
         active_page="beneficiaires",
         beneficiaires=liste,
     )
-    
+
 MONTANT_RE = re.compile(r"[0-9]{1,9}([.,][0-9]{1,2})?")
 ID_RE = re.compile(r"[0-9]{1,18}")
+
+@app.route("/profil", methods=["GET"])
+@login_required
+def profil():
+    user_id = session.get("user_id")
+    donnes_profil = recuperer_profil(user_id)
+    if donnes_profil is None:
+        flash("Profil introuvable.", "error")
+        return redirect(url_for("comptes"))
+    return render_template(
+        "espace_client.html",
+        active_page="espace",
+        profil=donnes_profil,
+    )
+
+@app.route("/modifier_mdp", methods=["GET", "POST"])
+@login_required
+def modifier_mot_de_passe():
+    user_id = session.get("user_id")
+    if request.method == "GET":
+        return render_template("modifier_mot_de_passe.html", active_page="espace", erreurs=[], form={})
+
 
 
 def montant_en_centimes(saisie):
