@@ -66,7 +66,7 @@
                 </div>
 
                 <div class="beneficiary-actions">
-                    <a href="#" class="btn-secondary">Faire un virement</a>
+                    <a href="{{ url_for('virement', beneficiaire=b.id) }}" class="btn-secondary">Faire un virement</a>
                 </div>
             </article>
             {% else %}
