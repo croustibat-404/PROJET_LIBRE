@@ -19,6 +19,13 @@
                 <p class="profile-section-description">Saisissez votre mot de passe actuel, puis choisissez-en un nouveau.</p>
             </div>
         </div>
+        {% if erreurs %}
+            <div class="form-errors" role="alert">
+                {% for erreur in erreurs %}
+                    <p>{{ erreur }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
 
         <form action="{{ url_for('modifier_mot_de_passe') }}" method="post" class="password-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -184,7 +184,7 @@ def creer_utilisateur(donnees, mot_de_passe):
         for type_compte in ("checking", "savings"):
             numero_compte = generer_numero_unique(cursor, "accounts", "account_number", LONGUEUR_NUMERO_COMPTE)
             cursor.execute(
-                "INSERT INTO accounts (user_id, type, account_number) VALUES (?, ?, ?)",
+                "INSERT INTO accounts (user_id, type, account_number, balance_cents) VALUES (?, ?, ?, 1000)",
                 (user_id, type_compte, numero_compte),
             )
         conn.commit()
@@ -848,8 +848,40 @@ def profil():
 @login_required
 def modifier_mot_de_passe():
     user_id = session.get("user_id")
+
     if request.method == "GET":
-        return render_template("modifier_mot_de_passe.html", active_page="espace", erreurs=[], form={})
+        return render_template(
+            "modifier_mot_de_passe.html",
+            active_page="espace",
+            erreurs=[],
+            form={}
+        )
+
+    # Récupération des champs du formulaire
+    ancien_mdp = request.form.get("ancien_mdp", "")
+    nouveau_mdp = request.form.get("nouveau_mdp", "")
+    confirmation = request.form.get("confirmation", "")
+
+    # Vérification et modification du mot de passe
+    erreurs = changer_mdp(
+        user_id,
+        ancien_mdp,
+        nouveau_mdp,
+        confirmation
+    )
+
+    # Si des erreurs sont rencontrées
+    if erreurs:
+        return render_template(
+            "modifier_mot_de_passe.html",
+            active_page="espace",
+            erreurs=erreurs,
+            form={}
+        ), 400
+
+    # Si tout s'est bien passé
+    flash("Votre mot de passe a été modifié avec succès.", "success")
+    return redirect(url_for("profil"))
 
 
 
