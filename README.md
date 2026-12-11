@@ -125,3 +125,10 @@ pip install -r requirements.txt # utile si quelqu'un a ajouté une dépendance
 - lucas.bernard@example.com
 - emma.dubois@example.com
 - Leur mdp sont : demo12345
+
+## Informations pour ajouter des beneficiaires : 
+Camille Martin
+69894230816
+
+Lucas Bernard
+27905721454
