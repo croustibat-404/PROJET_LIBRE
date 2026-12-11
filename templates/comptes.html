@@ -21,10 +21,7 @@
         <div class="bank-card" role="img" aria-label="Carte bancaire de {{ titulaire }}">
             <div class="bank-card-top">
                 <span class="bank-card-brand">BankUqac</span>
-                <svg class="bank-card-contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                    <path d="M8.5 8.5a5 5 0 0 1 0 7"/><path d="M12 6a8.5 8.5 0 0 1 0 12"/><path d="M15.5 3.5a12 12 0 0 1 0 17"/>
-                </svg>
+                <span class="bank-card-type">Débit</span>
             </div>
             <div class="bank-card-chip"></div>
             <div class="bank-card-number">•••• •••• •••• {{ c["account_number"][-4:] }}</div>
@@ -50,7 +47,8 @@
                 <input type="text" inputmode="decimal" required
                        name="plafond_paiement" id="plafond_paiement_{{ c['id'] }}"
                        value="{{ form.get('plafond_paiement', c['payment_limit_cents'] | saisie) }}">
-                <span class="form-hint">Maximum autorisé : {{ c["payment_limit_max_cents"] | montant }}</span>
+                <span class="form-hint">Entre {{ c["payment_limit_min_cents"] | montant }} et {{ c["payment_limit_max_cents"] | montant }}</span>
+
             </div>
 
             <div class="form-group">
@@ -58,9 +56,16 @@
                 <input type="text" inputmode="decimal" required
                        name="plafond_retrait" id="plafond_retrait_{{ c['id'] }}"
                        value="{{ form.get('plafond_retrait', c['withdrawal_limit_cents'] | saisie) }}">
-                <span class="form-hint">Maximum autorisé : {{ c["withdrawal_limit_max_cents"] | montant }}</span>
-            </div>
+                <span class="form-hint">Entre {{ c["withdrawal_limit_min_cents"] | montant }} et {{ c["withdrawal_limit_max_cents"] | montant }}</span>
 
+            </div>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% for category, message in messages %}
+                {% if category == 'error' %}
+                  <p class="erreur-plafond">{{ message }}</p>
+                {% endif %}
+              {% endfor %}
+            {% endwith %}
             <button type="submit" class="btn-primary">Enregistrer les plafonds</button>
         </form>
     </div>

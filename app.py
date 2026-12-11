@@ -26,6 +26,17 @@ TEL_RE = re.compile(r"^\+?[\d\s().-]{6,20}$")
 LIBELLES_COMPTES = {"checking": "Compte courant", "savings": "Livret A"}
 SYMBOLE_DEVISE = "$"
 
+# Constantes existantes
+PLAFOND_PAIEMENT_DEFAUT_CENTS = 250_000      # 2 500,00 par défaut
+PLAFOND_PAIEMENT_MAX_CENTS = 1_000_000       # 10 000,00 maximum autorisé
+PLAFOND_RETRAIT_DEFAUT_CENTS = 50_000        # 500,00 par défaut
+PLAFOND_RETRAIT_MAX_CENTS = 200_000          # 2 000,00 maximum autorisé
+
+# Ajoute les minimums (en centimes) :
+PLAFOND_PAIEMENT_MIN_CENTS = 10_000          # 100,00 $ minimum
+PLAFOND_RETRAIT_MIN_CENTS = 5_000            # 50,00 $ minimum
+
+
 # Rendez-vous conseiller : clé stockée en base -> libellé affiché.
 # Les clés doivent correspondre aux CHECK de la table appointments (bdd/schema.sql).
 MOTIFS_RDV = {
@@ -662,8 +673,11 @@ def comptes_avec_plafonds(user_id):
         compte = dict(ligne)
         if compte["type"] == "checking":
             compte.update(plafonds_du_compte(compte["id"]))
+            compte["payment_limit_min_cents"] = PLAFOND_PAIEMENT_MIN_CENTS
             compte["payment_limit_max_cents"] = PLAFOND_PAIEMENT_MAX_CENTS
+            compte["withdrawal_limit_min_cents"] = PLAFOND_RETRAIT_MIN_CENTS
             compte["withdrawal_limit_max_cents"] = PLAFOND_RETRAIT_MAX_CENTS
+
         else:
             compte["plafond_depot_cents"] = PLAFOND_LIVRET_A_CENTS
             compte["taux_remplissage"] = min(100, compte["balance_cents"] * 100 // PLAFOND_LIVRET_A_CENTS)
@@ -677,26 +691,18 @@ def modifier_plafonds(user_id, compte_id, paiement_cents, retrait_cents):
     for valeur in (paiement_cents, retrait_cents):
         if type(valeur) is not int or valeur <= 0:
             raise PlafondInvalide("Les plafonds doivent être des montants supérieurs à 0.")
+            
+    # Ajoute la vérification du minimum ici :
+    if paiement_cents < PLAFOND_PAIEMENT_MIN_CENTS:
+        raise PlafondInvalide(f"Le plafond de paiement doit être d'au moins {formater_montant(PLAFOND_PAIEMENT_MIN_CENTS)}.")
+    if retrait_cents < PLAFOND_RETRAIT_MIN_CENTS:
+        raise PlafondInvalide(f"Le plafond de retrait doit être d'au moins {formater_montant(PLAFOND_RETRAIT_MIN_CENTS)}.")
+
     if paiement_cents > PLAFOND_PAIEMENT_MAX_CENTS:
         raise PlafondInvalide(f"Le plafond de paiement ne peut pas dépasser {formater_montant(PLAFOND_PAIEMENT_MAX_CENTS)}.")
     if retrait_cents > PLAFOND_RETRAIT_MAX_CENTS:
         raise PlafondInvalide(f"Le plafond de retrait ne peut pas dépasser {formater_montant(PLAFOND_RETRAIT_MAX_CENTS)}.")
-    conn, cursor = ouvrir_bdd()
-    try:
-        cursor.execute("SELECT type FROM accounts WHERE id = ? AND user_id = ?", (compte_id, user_id))
-        compte = cursor.fetchone()
-        if compte is None:
-            raise PlafondInvalide("Compte introuvable.")
-        if compte["type"] != "checking":
-            raise PlafondInvalide("Seul le compte courant possède une carte et des plafonds modifiables.")
-        cursor.execute(
-            "INSERT INTO account_limits (account_id, payment_limit_cents, withdrawal_limit_cents) VALUES (?, ?, ?) "
-            "ON CONFLICT(account_id) DO UPDATE SET payment_limit_cents = excluded.payment_limit_cents, "
-            "withdrawal_limit_cents = excluded.withdrawal_limit_cents, updated_at = CURRENT_TIMESTAMP",
-            (compte_id, paiement_cents, retrait_cents))
-        conn.commit()
-    finally:
-        conn.close()
+
 
 
 def page_comptes(statut=200):

@@ -1626,3 +1626,174 @@ button.btn-primary {
         text-align: center;
     }
 }
+
+/* --- CARTE BANCAIRE ET PLAFONDS (page Comptes) --- */
+.carte-et-plafonds {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 32px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.bank-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    width: 340px;
+    max-width: 100%;
+    aspect-ratio: 1.586 / 1;
+    padding: 22px 24px;
+    border-radius: 18px;
+    overflow: hidden;
+    color: #ffffff;
+    background: linear-gradient(135deg, #1e4fa8 0%, #2b7de9 55%, #5aa9ff 100%);
+    box-shadow: 0 12px 28px rgba(43, 125, 233, 0.35);
+}
+
+.bank-card::after {
+    content: "";
+    position: absolute;
+    top: -70px;
+    right: -70px;
+    width: 230px;
+    height: 230px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.bank-card-top,
+.bank-card-chip,
+.bank-card-number,
+.bank-card-bottom {
+    position: relative;
+    z-index: 1;
+}
+
+.bank-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.bank-card-brand {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.bank-card-type {
+    padding: 4px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.bank-card-chip {
+    width: 44px;
+    height: 32px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #f5d77a, #d8a937);
+}
+
+.bank-card-number {
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    font-variant-numeric: tabular-nums;
+}
+
+.bank-card-bottom {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.bank-card-label {
+    display: block;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    opacity: 0.75;
+}
+
+.bank-card-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.plafonds-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 16px;
+    min-width: 260px;
+    max-width: 380px;
+}
+
+.plafonds-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.plafonds-form input:focus {
+    box-shadow: 0 0 0 3px var(--blue-light);
+}
+
+.plafonds-form .btn-primary {
+    align-self: flex-start;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.form-hint {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* Plafond du Livret A */
+.plafond-livret {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.plafond-livret-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+}
+
+.plafond-bar {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--blue-light);
+    overflow: hidden;
+}
+
+.plafond-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--blue-primary);
+}
+
+.plafond-livret-detail {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.erreur-plafond {
+    color: #dc2626;
+    font-weight: bold;
+    margin: 10px 0;
+}
