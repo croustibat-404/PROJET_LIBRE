@@ -1,20 +1,88 @@
 {% extends "base.html" %}
- 
+
 {% block title %}Mes comptes{% endblock %}
- 
+
 {% block content %}
 <div class="page-header comptes-header">
     <div class="compte-title">Mes comptes</div>
     <a href="{{ url_for('virement') }}" class="btn-primary btn-compact">Faire un virement</a>
-</div>  
+</div>
+
 {% for c in comptes %}
 <section class="card compte">
     <h2 class="card-title">{{ c["type"] | libelle_compte }}</h2>
     <p class="numero_compte">N° {{ c["account_number"] }}</p>
     <p class="solde">{{ c["balance_cents"] | montant }}</p>
+
+    {% if c["type"] == "checking" %}
+    <div class="carte-et-plafonds">
+
+        <!-- Carte bancaire dessinée en HTML/CSS (aucune image à charger) -->
+        <div class="bank-card" role="img" aria-label="Carte bancaire de {{ titulaire }}">
+            <div class="bank-card-top">
+                <span class="bank-card-brand">BankUqac</span>
+                <svg class="bank-card-contactless" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M8.5 8.5a5 5 0 0 1 0 7"/><path d="M12 6a8.5 8.5 0 0 1 0 12"/><path d="M15.5 3.5a12 12 0 0 1 0 17"/>
+                </svg>
+            </div>
+            <div class="bank-card-chip"></div>
+            <div class="bank-card-number">•••• •••• •••• {{ c["account_number"][-4:] }}</div>
+            <div class="bank-card-bottom">
+                <div>
+                    <span class="bank-card-label">Titulaire</span>
+                    <span class="bank-card-value">{{ titulaire | upper }}</span>
+                </div>
+                <div>
+                    <span class="bank-card-label">Valide jusqu'au</span>
+                    <span class="bank-card-value">••/••</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gestion des plafonds : envoie les deux montants vers la route /comptes/<id>/plafonds -->
+        <form class="plafonds-form" action="{{ url_for('plafonds', compte_id=c['id']) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3 class="plafonds-title">Plafonds de la carte</h3>
+
+            <div class="form-group">
+                <label for="plafond_paiement_{{ c['id'] }}">Plafond de paiement</label>
+                <input type="text" inputmode="decimal" required
+                       name="plafond_paiement" id="plafond_paiement_{{ c['id'] }}"
+                       value="{{ form.get('plafond_paiement', c['payment_limit_cents'] | saisie) }}">
+                <span class="form-hint">Maximum autorisé : {{ c["payment_limit_max_cents"] | montant }}</span>
+            </div>
+
+            <div class="form-group">
+                <label for="plafond_retrait_{{ c['id'] }}">Plafond de retrait</label>
+                <input type="text" inputmode="decimal" required
+                       name="plafond_retrait" id="plafond_retrait_{{ c['id'] }}"
+                       value="{{ form.get('plafond_retrait', c['withdrawal_limit_cents'] | saisie) }}">
+                <span class="form-hint">Maximum autorisé : {{ c["withdrawal_limit_max_cents"] | montant }}</span>
+            </div>
+
+            <button type="submit" class="btn-primary">Enregistrer les plafonds</button>
+        </form>
+    </div>
+
+    {% else %}
+    <div class="plafond-livret">
+        <div class="plafond-livret-header">
+            <span>Plafond du livret</span>
+            <strong>{{ c["plafond_depot_cents"] | montant }}</strong>
+        </div>
+        <div class="plafond-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+             aria-valuenow="{{ c['taux_remplissage'] }}">
+            <div class="plafond-bar-fill" style="width: {{ c['taux_remplissage'] }}%"></div>
+        </div>
+        <p class="plafond-livret-detail">
+            {{ c["taux_remplissage"] }} % du plafond utilisé
+            · encore {{ ([c["plafond_depot_cents"] - c["balance_cents"], 0] | max) | montant }} déposables
+        </p>
+    </div>
+    {% endif %}
 </section>
 {% else %}
 <p>Aucun compte pour le moment.</p>
 {% endfor %}
 {% endblock %}
- 

@@ -620,6 +620,93 @@ def actualite_par_id(actualite_id):
         conn.close()
 
 
+# ---------------------------------------------------------------- Plafonds et carte
+PLAFOND_PAIEMENT_DEFAUT_CENTS = 250_000      # 2 500,00 par défaut
+PLAFOND_PAIEMENT_MAX_CENTS = 1_000_000       # 10 000,00 maximum autorisé par la banque
+PLAFOND_RETRAIT_DEFAUT_CENTS = 50_000        # 500,00 par défaut
+PLAFOND_RETRAIT_MAX_CENTS = 200_000          # 2 000,00 maximum autorisé par la banque
+PLAFOND_LIVRET_A_CENTS = 2_295_000           # 22 950,00 : plafond de dépôt du Livret A
+
+
+class PlafondInvalide(Exception):
+    """Refus métier sur les plafonds : le message peut être montré à l'utilisateur."""
+
+
+def centimes_en_saisie(centimes):
+    return f"{centimes // 100},{centimes % 100:02d}"
+
+
+@app.template_filter("saisie")
+def saisie_montant(centimes):
+    return centimes_en_saisie(centimes)
+
+
+def plafonds_du_compte(compte_id):
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT payment_limit_cents, withdrawal_limit_cents FROM account_limits "
+                       "WHERE account_id = ?", (compte_id,))
+        ligne = cursor.fetchone()
+    finally:
+        conn.close()
+    if ligne is None:
+        return {"payment_limit_cents": PLAFOND_PAIEMENT_DEFAUT_CENTS,
+                "withdrawal_limit_cents": PLAFOND_RETRAIT_DEFAUT_CENTS}
+    return {"payment_limit_cents": ligne["payment_limit_cents"],
+            "withdrawal_limit_cents": ligne["withdrawal_limit_cents"]}
+
+
+def comptes_avec_plafonds(user_id):
+    resultat = []
+    for ligne in comptes_du_client(user_id):
+        compte = dict(ligne)
+        if compte["type"] == "checking":
+            compte.update(plafonds_du_compte(compte["id"]))
+            compte["payment_limit_max_cents"] = PLAFOND_PAIEMENT_MAX_CENTS
+            compte["withdrawal_limit_max_cents"] = PLAFOND_RETRAIT_MAX_CENTS
+        else:
+            compte["plafond_depot_cents"] = PLAFOND_LIVRET_A_CENTS
+            compte["taux_remplissage"] = min(100, compte["balance_cents"] * 100 // PLAFOND_LIVRET_A_CENTS)
+        resultat.append(compte)
+    return resultat
+
+
+def modifier_plafonds(user_id, compte_id, paiement_cents, retrait_cents):
+    if type(compte_id) is not int or not 0 < compte_id < 2**63:
+        raise PlafondInvalide("Compte introuvable.")
+    for valeur in (paiement_cents, retrait_cents):
+        if type(valeur) is not int or valeur <= 0:
+            raise PlafondInvalide("Les plafonds doivent être des montants supérieurs à 0.")
+    if paiement_cents > PLAFOND_PAIEMENT_MAX_CENTS:
+        raise PlafondInvalide(f"Le plafond de paiement ne peut pas dépasser {formater_montant(PLAFOND_PAIEMENT_MAX_CENTS)}.")
+    if retrait_cents > PLAFOND_RETRAIT_MAX_CENTS:
+        raise PlafondInvalide(f"Le plafond de retrait ne peut pas dépasser {formater_montant(PLAFOND_RETRAIT_MAX_CENTS)}.")
+    conn, cursor = ouvrir_bdd()
+    try:
+        cursor.execute("SELECT type FROM accounts WHERE id = ? AND user_id = ?", (compte_id, user_id))
+        compte = cursor.fetchone()
+        if compte is None:
+            raise PlafondInvalide("Compte introuvable.")
+        if compte["type"] != "checking":
+            raise PlafondInvalide("Seul le compte courant possède une carte et des plafonds modifiables.")
+        cursor.execute(
+            "INSERT INTO account_limits (account_id, payment_limit_cents, withdrawal_limit_cents) VALUES (?, ?, ?) "
+            "ON CONFLICT(account_id) DO UPDATE SET payment_limit_cents = excluded.payment_limit_cents, "
+            "withdrawal_limit_cents = excluded.withdrawal_limit_cents, updated_at = CURRENT_TIMESTAMP",
+            (compte_id, paiement_cents, retrait_cents))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def page_comptes(statut=200):
+    user_id = session["user_id"]
+    profil = recuperer_profil(user_id)
+    titulaire = f"{profil['first_name']} {profil['last_name']}" if profil else ""
+    return render_template("comptes.html", comptes=comptes_avec_plafonds(user_id),
+                           titulaire=titulaire, form=request.form), statut
+
+
 @app.route("/")
 @login_required
 def accueil():
@@ -632,6 +719,8 @@ def accueil():
         autres_comptes=[c for c in comptes if c["type"] != "checking"],
         date_du_jour=date.today().strftime("%d/%m/%Y"),
         mouvements=derniers_mouvements(session["user_id"]),
+        plafond_paiement=(plafonds_du_compte(compte_courant["id"])["payment_limit_cents"]
+                          if compte_courant else PLAFOND_PAIEMENT_DEFAUT_CENTS),
     )
 
 
@@ -665,7 +754,21 @@ def logout():
 def comptes():
     # L'identifiant vient TOUJOURS de la session, jamais de l'URL ni d'un formulaire :
     # sinon un client pourrait lire les comptes d'un autre en changeant un numéro (faille IDOR).
-    return render_template("comptes.html", comptes=comptes_du_client(session["user_id"]))
+    return page_comptes()
+
+
+@app.route("/comptes/<int:compte_id>/plafonds", methods=["POST"])
+@login_required
+def plafonds(compte_id):
+    try:
+        paiement = montant_en_centimes(request.form.get("plafond_paiement", ""))
+        retrait = montant_en_centimes(request.form.get("plafond_retrait", ""))
+        modifier_plafonds(session["user_id"], compte_id, paiement, retrait)
+    except (VirementRefuse, PlafondInvalide) as erreur:
+        flash(str(erreur), "error")
+        return page_comptes(400)
+    flash("Plafonds mis à jour.", "success")
+    return redirect(url_for("comptes"))
 
 
 @app.route("/conseiller", methods=["GET", "POST"])

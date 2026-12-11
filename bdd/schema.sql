@@ -86,3 +86,13 @@ CREATE TABLE IF NOT EXISTS news (
     );
 
 CREATE INDEX IF NOT EXISTS idx_news_published ON news(published_at);
+
+-- Plafonds de la carte d'un compte courant, modifiables par le client.
+-- Pas de ligne pour un compte = plafonds par défaut de la banque (voir app.py).
+CREATE TABLE IF NOT EXISTS account_limits (
+    account_id              INTEGER PRIMARY KEY
+                            REFERENCES accounts(id) ON DELETE CASCADE,
+    payment_limit_cents     INTEGER NOT NULL CHECK (payment_limit_cents > 0),
+    withdrawal_limit_cents  INTEGER NOT NULL CHECK (withdrawal_limit_cents > 0),
+    updated_at              TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
