@@ -15,7 +15,6 @@
         {% for a in actualites %}
         <article class="card actu-card">
             <div class="actu-header">
-                <div class="news-icon">{{ a["category"] | icone_actu }}</div>
                 <div class="actu-meta">
                     <span class="actu-categorie">{{ a["category"] | categorie_actu }}</span>
                     <span class="actu-date">{{ a["published_at"] | date_fr }}</span>
