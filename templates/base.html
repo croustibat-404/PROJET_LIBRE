@@ -29,26 +29,20 @@
         <nav class="nav-menu">
             <a href="{{ url_for('accueil') }}" class="nav-item {% if active_page == 'accueil' %}active{% endif %}">
                 <span>Accueil</span>
-                <span class="icon">🏛️</span>
             </a>
             <a href="{{ url_for('profil') }}" class="nav-item {% if active_page == 'espace' %}active{% endif %}">
                 <span>Espace client</span>
-                <span class="icon">👤</span>
             </a>
             <a href="{{ url_for('comptes') }}" class="nav-item {% if active_page == 'cartes' %}active{% endif %}">
                 <span>Comptes</span>
-                <span class="icon">💳</span>
             </a>
             <a href="{{ url_for('beneficiaires') }}" class="nav-item {% if active_page == 'beneficiaires' %}active{% endif %}">
                 <span>Bénéficiaires</span>
-                <span class="icon">👥</span>
             <a href="{{ url_for('conseiller') }}" class="nav-item {% if active_page == 'conseiller' %}active{% endif %}">
                 <span>Conseiller</span>
-                <span class="icon">💬</span>
             </a>
             <a href="{{ url_for('actualites') }}" class="nav-item {% if active_page == 'actualites' %}active{% endif %}">
                 <span>Actualités</span>
-                <span class="icon">📰</span>
             </a>
         </nav>
     </aside>
