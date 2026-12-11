@@ -1,9 +1,12 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Modifier mon mot de passe{% endblock %}
 
 {% block content %}
-<div class="security-page">
+<div class="page page-etroite security-page">
+    <a href="{{ url_for('profil') }}" class="link-arrow link-retour">{{ icone("fleche-gauche") }} Mon espace client</a>
+
     <header class="page-header">
         <div>
             <h1 class="page-title">Modifier mon mot de passe</h1>
@@ -13,7 +16,7 @@
 
     <section class="card password-card" aria-labelledby="password-form-title">
         <div class="password-card-heading">
-            <div class="password-icon" aria-hidden="true">🔒</div>
+            <div class="password-icon" aria-hidden="true">{{ icone("cadenas") }}</div>
             <div>
                 <h2 class="card-title" id="password-form-title">Nouveau mot de passe</h2>
                 <p class="profile-section-description">Saisissez votre mot de passe actuel, puis choisissez-en un nouveau.</p>
@@ -71,11 +74,11 @@
 
             <div class="password-form-actions">
                 <a href="{{ url_for('profil') }}" class="btn-secondary">Annuler</a>
-                <button type="submit" class="btn-primary btn-compact">Enregistrer le nouveau mot de passe</button>
+                <button type="submit" class="btn-primary">Enregistrer le nouveau mot de passe</button>
             </div>
         </form>
     </section>
 
-    <p class="security-reminder">Pour votre sécurité, évitez de réutiliser un mot de passe déjà utilisé sur un autre site.</p>
+    <p class="security-reminder">{{ icone("bouclier") }}<span>Pour votre sécurité, évitez de réutiliser un mot de passe déjà utilisé sur un autre site.</span></p>
 </div>
 {% endblock %}

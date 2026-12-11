@@ -3,67 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inscription</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#007461">
+    <title>BankUqac - Inscription</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
 </head>
 <body class="auth-page page_inscription">
-    <div class="inscription_container auth-container">
-        <form id="form_inscription" class="card auth-card inscription" action="{{ url_for('register') }}" method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <h1>Créer un compte</h1>
+<a class="skip-link" href="#contenu">Aller au formulaire</a>
+
+<div class="auth-layout">
+    {% include "_panneau_auth.html" %}
+
+    <main class="auth-main" id="contenu" tabindex="-1">
+        <div class="card auth-card inscription">
+            <h1 class="auth-title">Créer un compte</h1>
             <p class="sous_titre">Remplissez le formulaire pour vous inscrire.</p>
 
-            <div class="ligne_inscription">
-                <div class="form-group champ_inscription">
-                    <label for="id_nom">Nom <span class="asterisque">*</span></label>
-                    <input type="text" name="nom" id="id_nom" placeholder="Nom"
-                        value="{{ form.get('nom', '') }}" required maxlength="100" autocomplete="family-name">
-                </div>
-                <div class="form-group champ_inscription">
-                    <label for="id_prenom">Prénom <span class="asterisque">*</span></label>
-                    <input type="text" name="prenom" id="id_prenom" placeholder="Prénom"
-                        value="{{ form.get('prenom', '') }}" required maxlength="100" autocomplete="given-name">
-                </div>
-            </div>
-
-            <div class="form-group champ_inscription">
-                <label for="id_mail">Adresse mail <span class="asterisque">*</span></label>
-                <input type="email" name="email" id="id_mail" placeholder="nom@domaine.com"
-                    value="{{ form.get('email', '') }}" required maxlength="254" autocomplete="email">
-            </div>
-
-            <div class="form-group champ_inscription">
-                <label for="id_phone">Numéro de téléphone</label>
-                <input type="tel" name="phone" id="id_phone" placeholder="Facultatif"
-                    value="{{ form.get('phone', '') }}" maxlength="20" autocomplete="tel">
-            </div>
-
-            <div class="form-group champ_inscription">
-                <label for="id_pass">Mot de passe <span class="asterisque">*</span></label>
-                <input type="password" name="password" id="id_pass" placeholder="8 caractères minimum"
-                    required minlength="8" maxlength="128" autocomplete="new-password">
-            </div>
-
-            <div class="form-group champ_inscription">
-                <label for="id_pass_confirm">Confirmer le mot de passe <span class="asterisque">*</span></label>
-                <input type="password" name="password_confirm" id="id_pass_confirm"
-                    required minlength="8" maxlength="128" autocomplete="new-password">
-            </div>
+            {% include "_messages.html" %}
 
             {% if erreurs %}
-            <ul id="message" class="erreur">
+            <ul class="form-errors" role="alert">
                 {% for e in erreurs %}<li>{{ e }}</li>{% endfor %}
             </ul>
             {% endif %}
 
-            <input class="btn-primary auth-submit" type="submit" value="S'inscrire">
+            <form id="form_inscription" class="auth-form inscription" action="{{ url_for('register') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <p class="text_info">Les champs marqués d'un <span class="asterisque">*</span> sont obligatoires.</p>
 
-            <p class="text_info"><span class="asterisque">*</span> Champ obligatoire</p>
+                <div class="ligne_inscription">
+                    <div class="form-group">
+                        <label for="id_nom">Nom <span class="asterisque">*</span></label>
+                        <input type="text" name="nom" id="id_nom" placeholder="Nom"
+                            value="{{ form.get('nom', '') }}" required maxlength="100" autocomplete="family-name">
+                    </div>
+                    <div class="form-group">
+                        <label for="id_prenom">Prénom <span class="asterisque">*</span></label>
+                        <input type="text" name="prenom" id="id_prenom" placeholder="Prénom"
+                            value="{{ form.get('prenom', '') }}" required maxlength="100" autocomplete="given-name">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="id_mail">Adresse mail <span class="asterisque">*</span></label>
+                    <input type="email" name="email" id="id_mail" placeholder="nom@domaine.com"
+                        value="{{ form.get('email', '') }}" required maxlength="254" autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="id_phone">Numéro de téléphone</label>
+                    <input type="tel" name="phone" id="id_phone" placeholder="Facultatif"
+                        value="{{ form.get('phone', '') }}" maxlength="20" autocomplete="tel">
+                </div>
+
+                <div class="form-group">
+                    <label for="id_pass">Mot de passe <span class="asterisque">*</span></label>
+                    <input type="password" name="password" id="id_pass" placeholder="8 caractères minimum"
+                        required minlength="8" maxlength="128" autocomplete="new-password">
+                </div>
+
+                <div class="form-group">
+                    <label for="id_pass_confirm">Confirmer le mot de passe <span class="asterisque">*</span></label>
+                    <input type="password" name="password_confirm" id="id_pass_confirm"
+                        required minlength="8" maxlength="128" autocomplete="new-password">
+                </div>
+
+                <input class="btn-primary auth-submit" type="submit" value="S'inscrire">
+            </form>
+
             <p id="text_nouv">Vous êtes déjà inscrit ? <a href="{{ url_for('login') }}">Connectez-vous</a></p>
-        </form>
-    </div>
-    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+        </div>
+    </main>
+</div>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>

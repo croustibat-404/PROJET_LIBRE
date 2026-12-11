@@ -3,7 +3,7 @@
 {% block title %}Conseiller{% endblock %}
 
 {% block content %}
-<div class="conseiller-page">
+<div class="page conseiller-page">
     <div class="page-header">
         <div>
             <h1 class="page-title">Prendre contact avec un conseiller</h1>
@@ -13,8 +13,8 @@
 
     <div class="conseiller-grid">
         <!-- Formulaire de demande de rendez-vous -->
-        <section class="card rdv-form-card">
-            <h2 class="card-title">Nouvelle demande</h2>
+        <section class="card rdv-form-card" aria-labelledby="titre-nouvelle-demande">
+            <h2 class="card-title" id="titre-nouvelle-demande">Nouvelle demande</h2>
 
             <form class="rdv-form" action="{{ url_for('conseiller') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -51,7 +51,7 @@
                 <div class="rdv-ligne">
                     <div class="form-group">
                         <label for="dateInput">Date souhaitée</label>
-                        <input type="date" id="dateInput" name="date" required
+                        <input type="date" id="dateInput" name="date" required aria-describedby="rdvAide"
                                min="{{ date_min }}" max="{{ date_max }}" value="{{ form.get('date', '') }}">
                     </div>
                     <div class="form-group">
@@ -63,7 +63,7 @@
                         </select>
                     </div>
                 </div>
-                <p class="rdv-aide">Du lundi au vendredi, entre demain et les {{ delai_max }} prochains jours.</p>
+                <p class="rdv-aide" id="rdvAide">Du lundi au vendredi, entre demain et les {{ delai_max }} prochains jours.</p>
 
                 <div class="form-group">
                     <label for="messageInput">Message (optionnel)</label>
@@ -72,14 +72,14 @@
                 </div>
 
                 <div class="rdv-actions">
-                    <button type="submit" class="btn-primary btn-compact">Envoyer la demande</button>
+                    <button type="submit" class="btn-primary">Envoyer la demande</button>
                 </div>
             </form>
         </section>
 
         <!-- Demandes déjà envoyées par le client -->
-        <section class="card rdv-list-card">
-            <h2 class="card-title">Mes demandes</h2>
+        <section class="card rdv-list-card" aria-labelledby="titre-mes-demandes">
+            <h2 class="card-title" id="titre-mes-demandes">Mes demandes</h2>
             <div class="rdv-list">
                 {% for r in rendez_vous %}
                 <article class="rdv-item">

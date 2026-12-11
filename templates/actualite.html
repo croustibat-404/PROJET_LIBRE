@@ -1,18 +1,16 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}{{ actualite["title"] }}{% endblock %}
 
 {% block content %}
-<div class="actualite-page">
-    <a href="{{ url_for('actualites') }}" class="actu-retour">← Toutes les actualités</a>
+<div class="page page-etroite actualite-page">
+    <a href="{{ url_for('actualites') }}" class="link-arrow link-retour actu-retour">{{ icone("fleche-gauche") }} Toutes les actualités</a>
 
     <article class="card actu-detail">
         <div class="actu-header">
-            <div class="news-icon">{{ actualite["category"] | icone_actu }}</div>
-            <div class="actu-meta">
-                <span class="actu-categorie">{{ actualite["category"] | categorie_actu }}</span>
-                <span class="actu-date">Publié le {{ actualite["published_at"] | date_fr }}</span>
-            </div>
+            <span class="actu-categorie">{{ icone(actualite["category"] | icone_actu) }}{{ actualite["category"] | categorie_actu }}</span>
+            <span class="actu-date">Publié le {{ actualite["published_at"] | date_fr }}</span>
         </div>
 
         <h1 class="actu-detail-titre">{{ actualite["title"] }}</h1>
@@ -26,9 +24,10 @@
         </div>
     </article>
 
-    <section class="card actu-contact">
+    <section class="card actu-contact" aria-label="Contacter un conseiller">
+        <span class="actu-contact-icon">{{ icone("conseiller") }}</span>
         <p>Une question sur ce sujet ? Votre conseiller vous répond.</p>
-        <a href="{{ url_for('conseiller') }}" class="btn-secondary">Prendre rendez-vous</a>
+        <a href="{{ url_for('conseiller') }}" class="btn-secondary btn-compact">Prendre rendez-vous</a>
     </section>
 </div>
 {% endblock %}

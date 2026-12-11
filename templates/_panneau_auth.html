@@ -1,0 +1,20 @@
+{#- Panneau vert de présentation, à gauche des pages de connexion et d'inscription. -#}
+{% from "_icones.html" import icone %}
+<aside class="auth-panel">
+    <a class="logo logo-inverse" href="{{ url_for('login') }}" aria-label="BankUqac, page de connexion">
+        <img class="logo-mark" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="44" height="44">
+        <span class="logo-text">Bank<span>Uqac</span></span>
+    </a>
+    <div class="auth-panel-content">
+        <p class="auth-panel-title">Votre banque en ligne, simple et sécurisée.</p>
+        <ul class="auth-points">
+            <li>{{ icone("check") }}<span>Consultez vos comptes et vos derniers mouvements</span></li>
+            <li>{{ icone("check") }}<span>Faites vos virements en quelques clics</span></li>
+            <li>{{ icone("check") }}<span>Prenez rendez-vous avec votre conseiller</span></li>
+        </ul>
+    </div>
+    <p class="auth-panel-note">
+        {{ icone("bouclier") }}<span>BankUqac est une banque fictive, réalisée dans le cadre d'un projet universitaire à l'UQAC.
+        Elle ne vous demandera jamais votre mot de passe.</span>
+    </p>
+</aside>

@@ -1,61 +1,77 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Virement{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Faire un virement</h1>
-        <p class="page-subtitle">Entre vos comptes ou vers l'un de vos bénéficiaires.</p>
+<div class="page virement-page">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Faire un virement</h1>
+            <p class="page-subtitle">Entre vos comptes ou vers l'un de vos bénéficiaires.</p>
+        </div>
+    </div>
+
+    <div class="virement-grid">
+        <form class="card virement-form" action="{{ url_for('virement') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="compte_source">Compte à débiter</label>
+                <select name="compte_source" id="compte_source" required>
+                    {% for c in comptes %}
+                    <option value="{{ c['id'] }}" {% if form.get('compte_source') == c['id'] | string %}selected{% endif %}>
+                        {{ c['type'] | libelle_compte }} – N° {{ c['account_number'] }} ({{ c['balance_cents'] | montant }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="destination">Destinataire</label>
+                <select name="destination" id="destination" required>
+                    <optgroup label="Mes comptes">
+                        {% for c in comptes %}
+                        <option value="{{ c['id'] }}" {% if form.get('destination') == c['id'] | string %}selected{% endif %}>
+                            {{ c['type'] | libelle_compte }} – N° {{ c['account_number'] }}
+                        </option>
+                        {% endfor %}
+                    </optgroup>
+                    {% if beneficiaires %}
+                    <optgroup label="Mes bénéficiaires">
+                        {% for b in beneficiaires %}
+                        <option value="{{ b['target_account_id'] }}" {% if (form and form.get('destination') == b['target_account_id'] | string) or (not form and preselection == b['id']) %}selected{% endif %}>
+                            {{ b['prenom'] }} {{ b['nom'] }}
+                        </option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="montant">Montant</label>
+                <div class="input-montant">
+                    <input type="text" name="montant" id="montant" inputmode="decimal" required placeholder="Ex. 12,50" value="{{ form.get('montant', '') }}">
+                    <span class="input-suffixe" aria-hidden="true">$</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="motif">Motif (facultatif)</label>
+                <input type="text" name="motif" id="motif" maxlength="140" value="{{ form.get('motif', '') }}">
+            </div>
+
+            <button type="submit" class="btn-primary">Valider le virement</button>
+        </form>
+
+        <aside class="card virement-aide" aria-labelledby="titre-aide-virement">
+            <span class="virement-aide-icon">{{ icone("beneficiaires") }}</span>
+            <h2 class="card-title" id="titre-aide-virement">Un nouveau destinataire ?</h2>
+            <p>Ajoutez-le d'abord à vos bénéficiaires avec son numéro de compte à 11 chiffres :
+                il apparaîtra ensuite dans la liste « Destinataire ».</p>
+            <a href="{{ url_for('beneficiaires') }}" class="btn-secondary btn-compact">Gérer mes bénéficiaires</a>
+        </aside>
     </div>
 </div>
-
-<form class="card virement-form" action="{{ url_for('virement') }}" method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-    <div class="form-group">
-        <label for="compte_source">Compte à débiter</label>
-        <select name="compte_source" id="compte_source" required>
-            {% for c in comptes %}
-            <option value="{{ c['id'] }}" {% if form.get('compte_source') == c['id'] | string %}selected{% endif %}>
-                {{ c['type'] | libelle_compte }} – N° {{ c['account_number'] }} ({{ c['balance_cents'] | montant }})
-            </option>
-            {% endfor %}
-        </select>
-    </div>
-
-    <div class="form-group">
-        <label for="destination">Destinataire</label>
-        <select name="destination" id="destination" required>
-            <optgroup label="Mes comptes">
-                {% for c in comptes %}
-                <option value="{{ c['id'] }}" {% if form.get('destination') == c['id'] | string %}selected{% endif %}>
-                    {{ c['type'] | libelle_compte }} – N° {{ c['account_number'] }}
-                </option>
-                {% endfor %}
-            </optgroup>
-            {% if beneficiaires %}
-            <optgroup label="Mes bénéficiaires">
-                {% for b in beneficiaires %}
-                <option value="{{ b['target_account_id'] }}" {% if (form and form.get('destination') == b['target_account_id'] | string) or (not form and preselection == b['id']) %}selected{% endif %}>
-                    {{ b['prenom'] }} {{ b['nom'] }}
-                </option>
-                {% endfor %}
-            </optgroup>
-            {% endif %}
-        </select>
-    </div>
-
-    <div class="form-group">
-        <label for="montant">Montant</label>
-        <input type="text" name="montant" id="montant" inputmode="decimal" required placeholder="Ex. 12,50" value="{{ form.get('montant', '') }}">
-    </div>
-
-    <div class="form-group">
-        <label for="motif">Motif (facultatif)</label>
-        <input type="text" name="motif" id="motif" maxlength="140" value="{{ form.get('motif', '') }}">
-    </div>
-
-    <button type="submit" class="btn-primary">Valider le virement</button>
-</form>
 {% endblock %}

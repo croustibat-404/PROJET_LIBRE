@@ -1,93 +1,124 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Mes comptes{% endblock %}
 
+{# Quand l'enregistrement des plafonds échoue (route « plafonds »), l'erreur s'affiche
+   dans le formulaire de la carte, plus bas : on ne la répète pas en haut de la page.
+   Les autres messages (succès, information, autres erreurs) restent en haut. #}
+{% block messages %}
+{% if request.endpoint == "plafonds" %}
+{% set messages_flash = get_flashed_messages(with_categories=true) | rejectattr("0", "equalto", "error") | list %}
+{% endif %}
+{% include "_messages.html" %}
+{% endblock %}
+
 {% block content %}
-<div class="page-header comptes-header">
-    <div class="compte-title">Mes comptes</div>
-    <a href="{{ url_for('virement') }}" class="btn-primary btn-compact">Faire un virement</a>
-</div>
-
-{% for c in comptes %}
-<section class="card compte">
-    <h2 class="card-title">{{ c["type"] | libelle_compte }}</h2>
-    <p class="numero_compte">N° {{ c["account_number"] }}</p>
-    <p class="solde">{{ c["balance_cents"] | montant }}</p>
-
-    {% if c["type"] == "checking" %}
-    <div class="carte-et-plafonds">
-
-        <!-- Carte bancaire dessinée en HTML/CSS (aucune image à charger) -->
-        <div class="bank-card" role="img" aria-label="Carte bancaire de {{ titulaire }}">
-            <div class="bank-card-top">
-                <span class="bank-card-brand">BankUqac</span>
-                <span class="bank-card-type">Débit</span>
-            </div>
-            <div class="bank-card-chip"></div>
-            <div class="bank-card-number">•••• •••• •••• {{ c["account_number"][-4:] }}</div>
-            <div class="bank-card-bottom">
-                <div>
-                    <span class="bank-card-label">Titulaire</span>
-                    <span class="bank-card-value">{{ titulaire | upper }}</span>
-                </div>
-                <div>
-                    <span class="bank-card-label">Valide jusqu'au</span>
-                    <span class="bank-card-value">••/••</span>
-                </div>
-            </div>
+{% set erreurs_plafonds = get_flashed_messages(category_filter=["error"]) if request.endpoint == "plafonds" else [] %}
+<div class="page comptes-page">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Mes comptes</h1>
+            <p class="page-subtitle">Vos soldes, votre carte bancaire et ses plafonds.</p>
         </div>
-
-        <!-- Gestion des plafonds : envoie les deux montants vers la route /comptes/<id>/plafonds -->
-        <form class="plafonds-form" action="{{ url_for('plafonds', compte_id=c['id']) }}" method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <h3 class="plafonds-title">Plafonds de la carte</h3>
-
-            <div class="form-group">
-                <label for="plafond_paiement_{{ c['id'] }}">Plafond de paiement</label>
-                <input type="text" inputmode="decimal" required
-                       name="plafond_paiement" id="plafond_paiement_{{ c['id'] }}"
-                       value="{{ form.get('plafond_paiement', c['payment_limit_cents'] | saisie) }}">
-                <span class="form-hint">Entre {{ c["payment_limit_min_cents"] | montant }} et {{ c["payment_limit_max_cents"] | montant }}</span>
-
-            </div>
-
-            <div class="form-group">
-                <label for="plafond_retrait_{{ c['id'] }}">Plafond de retrait</label>
-                <input type="text" inputmode="decimal" required
-                       name="plafond_retrait" id="plafond_retrait_{{ c['id'] }}"
-                       value="{{ form.get('plafond_retrait', c['withdrawal_limit_cents'] | saisie) }}">
-                <span class="form-hint">Entre {{ c["withdrawal_limit_min_cents"] | montant }} et {{ c["withdrawal_limit_max_cents"] | montant }}</span>
-
-            </div>
-            {% with messages = get_flashed_messages(with_categories=true) %}
-              {% for category, message in messages %}
-                {% if category == 'error' %}
-                  <p class="erreur-plafond">{{ message }}</p>
-                {% endif %}
-              {% endfor %}
-            {% endwith %}
-            <button type="submit" class="btn-primary">Enregistrer les plafonds</button>
-        </form>
+        <a href="{{ url_for('virement') }}" class="btn-primary">{{ icone("virement") }}Faire un virement</a>
     </div>
 
-    {% else %}
-    <div class="plafond-livret">
-        <div class="plafond-livret-header">
-            <span>Plafond du livret</span>
-            <strong>{{ c["plafond_depot_cents"] | montant }}</strong>
+    {% if comptes %}
+    <section class="card total-card" aria-label="Total de vos comptes">
+        <div>
+            <p class="total-label">Total de vos comptes</p>
+            <p class="total-amount">{{ comptes | sum(attribute="balance_cents") | montant }}</p>
         </div>
-        <div class="plafond-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-             aria-valuenow="{{ c['taux_remplissage'] }}">
-            <div class="plafond-bar-fill" style="width: {{ c['taux_remplissage'] }}%"></div>
-        </div>
-        <p class="plafond-livret-detail">
-            {{ c["taux_remplissage"] }} % du plafond utilisé
-            · encore {{ ([c["plafond_depot_cents"] - c["balance_cents"], 0] | max) | montant }} déposables
-        </p>
-    </div>
+        <p class="total-detail">{{ comptes | length }} compte{{ "s" if comptes | length > 1 }}</p>
+    </section>
     {% endif %}
-</section>
-{% else %}
-<p>Aucun compte pour le moment.</p>
-{% endfor %}
+
+    {% for c in comptes %}
+    <section class="card compte" aria-labelledby="compte-{{ c['id'] }}">
+        <div class="compte-header">
+            <span class="compte-icon">{{ icone("comptes" if c["type"] == "checking" else "epargne") }}</span>
+            <div class="compte-identite">
+                <h2 class="card-title" id="compte-{{ c['id'] }}">{{ c["type"] | libelle_compte }}</h2>
+                <p class="numero_compte">N° {{ c["account_number"] }}</p>
+            </div>
+            <p class="solde">{{ c["balance_cents"] | montant }}</p>
+        </div>
+
+        {% if c["type"] == "checking" %}
+        <div class="carte-et-plafonds">
+
+            <!-- Carte bancaire dessinée en HTML/CSS (aucune image à charger) -->
+            <div class="bank-card" role="img" aria-label="Carte bancaire de {{ titulaire }}">
+                <div class="bank-card-top">
+                    <span class="bank-card-brand">BankUqac</span>
+                    <span class="bank-card-type">Débit</span>
+                </div>
+                <div class="bank-card-chip"></div>
+                <div class="bank-card-number">•••• •••• •••• {{ c["account_number"][-4:] }}</div>
+                <div class="bank-card-bottom">
+                    <div>
+                        <span class="bank-card-label">Titulaire</span>
+                        <span class="bank-card-value">{{ titulaire | upper }}</span>
+                    </div>
+                    <div>
+                        <span class="bank-card-label">Valide jusqu'au</span>
+                        <span class="bank-card-value">••/••</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gestion des plafonds : envoie les deux montants vers la route /comptes/<id>/plafonds -->
+            <form class="plafonds-form" action="{{ url_for('plafonds', compte_id=c['id']) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <h3 class="plafonds-title">Plafonds de la carte</h3>
+
+                <div class="form-group">
+                    <label for="plafond_paiement_{{ c['id'] }}">Plafond de paiement</label>
+                    <input type="text" inputmode="decimal" required
+                           name="plafond_paiement" id="plafond_paiement_{{ c['id'] }}"
+                           aria-describedby="aide_paiement_{{ c['id'] }}{% if erreurs_plafonds %} erreur_plafonds_{{ c['id'] }}{% endif %}"
+                           {% if erreurs_plafonds %}autofocus{% endif %}
+                           value="{{ form.get('plafond_paiement', c['payment_limit_cents'] | saisie) }}">
+                    <span class="form-hint" id="aide_paiement_{{ c['id'] }}">Entre {{ c["payment_limit_min_cents"] | montant }} et {{ c["payment_limit_max_cents"] | montant }}</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="plafond_retrait_{{ c['id'] }}">Plafond de retrait</label>
+                    <input type="text" inputmode="decimal" required
+                           name="plafond_retrait" id="plafond_retrait_{{ c['id'] }}"
+                           aria-describedby="aide_retrait_{{ c['id'] }}{% if erreurs_plafonds %} erreur_plafonds_{{ c['id'] }}{% endif %}"
+                           value="{{ form.get('plafond_retrait', c['withdrawal_limit_cents'] | saisie) }}">
+                    <span class="form-hint" id="aide_retrait_{{ c['id'] }}">Entre {{ c["withdrawal_limit_min_cents"] | montant }} et {{ c["withdrawal_limit_max_cents"] | montant }}</span>
+                </div>
+
+                {% if erreurs_plafonds %}
+                <p class="erreur-plafond" id="erreur_plafonds_{{ c['id'] }}" role="alert">{{ erreurs_plafonds | join(" ") }}</p>
+                {% endif %}
+
+                <button type="submit" class="btn-primary">Enregistrer les plafonds</button>
+            </form>
+        </div>
+
+        {% else %}
+        <div class="plafond-livret">
+            <div class="plafond-livret-header">
+                <span>Plafond du livret</span>
+                <strong>{{ c["plafond_depot_cents"] | montant }}</strong>
+            </div>
+            <div class="plafond-bar" role="progressbar" aria-label="Remplissage du livret"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ c['taux_remplissage'] }}">
+                <div class="plafond-bar-fill" style="width: {{ c['taux_remplissage'] }}%"></div>
+            </div>
+            <p class="plafond-livret-detail">
+                {{ c["taux_remplissage"] }} % du plafond utilisé
+                · encore {{ ([c["plafond_depot_cents"] - c["balance_cents"], 0] | max) | montant }} déposables
+            </p>
+        </div>
+        {% endif %}
+    </section>
+    {% else %}
+    <div class="card empty-state">Aucun compte pour le moment.</div>
+    {% endfor %}
+</div>
 {% endblock %}

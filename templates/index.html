@@ -1,78 +1,100 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Accueil{% endblock %}
 
 {% block content %}
-<div class="dashboard-grid">
-    <div class="center-column">
+<div class="page accueil-page">
+    <div class="page-header">
+        <div>
+            <p class="page-eyebrow">Au {{ date_du_jour }}</p>
+            <h1 class="page-title">Bonjour {{ user_prenom | default('') }}</h1>
+        </div>
+    </div>
 
-        <section class="card balance-card">
-            <div class="balance-info">
-                <div>
-                    <span class="label">Solde</span>
-                    <div class="balance-row">
-                        <h1 class="amount">{{ solde_courant | montant }}</h1>
-                        <span class="date">{{ date_du_jour }}</span>
-                    </div>
-                </div>
+    <div class="dashboard-grid">
+        <div class="center-column">
 
-                <div class="limits-row">
+            <section class="card balance-card" aria-labelledby="titre-solde">
+                <h2 class="balance-label" id="titre-solde">Compte courant</h2>
+                <p class="amount">{{ solde_courant | montant }}</p>
+                <p class="date">Solde au {{ date_du_jour }}</p>
+
+                <dl class="limits-row">
                     {% for c in autres_comptes %}
                     <div class="limit-item">
-                        <span class="label-blue">{{ c["type"] | libelle_compte }}</span>
-                        <span class="limit-value">{{ c["balance_cents"] | montant }}</span>
+                        <dt>{{ c["type"] | libelle_compte }}</dt>
+                        <dd>{{ c["balance_cents"] | montant }}</dd>
                     </div>
                     {% endfor %}
                     <div class="limit-item">
-                        <span class="label-blue">Plafond de paiement</span>
-                        <span class="limit-value">{{ plafond_paiement | montant }}</span>
+                        <dt>Plafond de paiement</dt>
+                        <dd>{{ plafond_paiement | montant }}</dd>
                     </div>
                     <div class="limit-item">
-                        <span class="label-blue">En cours</span>
-                        <span class="limit-value">€0,00</span>
+                        <dt>En cours</dt>
+                        <dd>{{ 0 | montant }}</dd>
                     </div>
-                </div>
-            </div>
+                </dl>
+            </section>
 
-            <div class="quick-actions">
-                <a href="{{ url_for('virement') }}" class="btn-primary">Virement</a>
-                <a href="{{ url_for('comptes') }}" class="btn-primary">Comptes</a>
-            </div>
-        </section>
+            <nav class="quick-actions" aria-label="Actions rapides">
+                <a href="{{ url_for('virement') }}" class="quick-action">
+                    <span class="quick-action-icon">{{ icone("virement") }}</span>
+                    <span>Faire un virement</span>
+                </a>
+                <a href="{{ url_for('comptes') }}" class="quick-action">
+                    <span class="quick-action-icon">{{ icone("comptes") }}</span>
+                    <span>Mes comptes</span>
+                </a>
+                <a href="{{ url_for('beneficiaires') }}" class="quick-action">
+                    <span class="quick-action-icon">{{ icone("beneficiaires") }}</span>
+                    <span>Bénéficiaires</span>
+                </a>
+                <a href="{{ url_for('conseiller') }}" class="quick-action">
+                    <span class="quick-action-icon">{{ icone("conseiller") }}</span>
+                    <span>Mon conseiller</span>
+                </a>
+            </nav>
 
-        <section class="card transactions-card">
-            <h2 class="card-title">Derniers mouvements</h2>
-            <div class="transaction-list">
-                {% for m in mouvements %}
-                <div class="transaction-item">
-                    <span class="t-name">{{ m.nom }}</span>
-                    <span class="t-type">{{ m.detail }} · {{ m.date }}</span>
-                    <span class="t-amount {{ m.classe }}">{% if m.signe %}{{ m.signe }} {% endif %}{{ m.montant_cents | montant }}</span>
-                </div>
+            <section class="card transactions-card" aria-labelledby="titre-mouvements">
+                <h2 class="card-title" id="titre-mouvements">Derniers mouvements</h2>
+                <ul class="transaction-list">
+                    {% for m in mouvements %}
+                    <li class="transaction-item">
+                        <span class="t-icon t-icon-{{ m.classe }}">{{ icone({"positive": "entree", "negative": "sortie"}.get(m.classe, "virement")) }}</span>
+                        <div class="t-text">
+                            <span class="t-name">{{ m.nom }}</span>
+                            <span class="t-type">{{ m.detail }} · {{ m.date }}</span>
+                        </div>
+                        <span class="t-amount {{ m.classe }}">{% if m.signe %}{{ m.signe }} {% endif %}{{ m.montant_cents | montant }}</span>
+                    </li>
+                    {% else %}
+                    <li class="t-empty">Aucun mouvement pour le moment.</li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+        </div>
+
+        <aside class="card news-card" aria-labelledby="titre-actualites">
+            <p class="eyebrow">Pour vous</p>
+            <h2 class="card-title" id="titre-actualites">Actualités</h2>
+            <div class="news-list">
+                {% for a in actualites %}
+                <article class="news-item">
+                    <div class="news-icon">{{ icone(a["category"] | icone_actu) }}</div>
+                    <div class="news-text">
+                        <h3><a href="{{ url_for('actualite', actualite_id=a['id']) }}">{{ a["title"] }}</a></h3>
+                        <p>{{ a["summary"] }}</p>
+                    </div>
+                </article>
                 {% else %}
-                <p class="t-type">Aucun mouvement pour le moment.</p>
+                <p class="news-vide">Aucune actualité pour le moment.</p>
                 {% endfor %}
             </div>
-        </section>
-
+            <a href="{{ url_for('actualites') }}" class="link-arrow news-tout">Voir toutes les actualités {{ icone("fleche-droite") }}</a>
+        </aside>
     </div>
-
-    <aside class="card news-card">
-        <h2 class="card-title">Actualités</h2>
-        <div class="news-list">
-            {% for a in actualites %}
-            <article class="news-item">
-                <div class="news-icon">{{ a["category"] | icone_actu }}</div>
-                <div class="news-text">
-                    <h3><a href="{{ url_for('actualite', actualite_id=a['id']) }}">{{ a["title"] }}</a></h3>
-                    <p>{{ a["summary"] }}</p>
-                </div>
-            </article>
-            {% else %}
-            <p class="news-vide">Aucune actualité pour le moment.</p>
-            {% endfor %}
-        </div>
-        <a href="{{ url_for('actualites') }}" class="news-tout">Voir toutes les actualités →</a>
-    </aside>
 </div>
 {% endblock %}

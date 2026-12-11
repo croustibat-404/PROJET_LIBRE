@@ -3,26 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Connexion</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#007461">
+    <title>BankUqac - Connexion</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
 </head>
 <body class="auth-page">
-    <form id="form_connexion" class="auth-container" action="{{ url_for('login') }}" method="post">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <fieldset class="card auth-card connexion">
-            <legend>Formulaire de connexion</legend>
-            <div class="form-group champ">
-                <label for="id_mail">Adresse e-mail :</label><input type="email" name="email" id="id_mail" placeholder="abcde@mail.com" required autocomplete="username">
-            </div>
-            <div class="form-group champ">
-                <label for="id_pass">Mot de passe :</label><input type="password" name="password" id="id_pass" required autocomplete="current-password">
-            </div>
-            <p id="message">{% for m in get_flashed_messages() %}{{ m }} {% endfor %}</p>
-            <p id="text_nouv">Vous êtes nouveau ? Alors créez-vous un compte <a href="/inscription">ici</a></p>
-            <input class="btn-primary auth-submit" type="submit" name="connect" value="Connexion">
-        </fieldset>
-    </form>
+<a class="skip-link" href="#contenu">Aller au formulaire</a>
+
+<div class="auth-layout">
+    {% include "_panneau_auth.html" %}
+
+    <main class="auth-main" id="contenu" tabindex="-1">
+        <div class="card auth-card connexion">
+            <h1 class="auth-title">Se connecter</h1>
+            <p class="sous_titre">Accédez à votre espace client BankUqac.</p>
+
+            {% include "_messages.html" %}
+
+            <form id="form_connexion" class="auth-form" action="{{ url_for('login') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="id_mail">Adresse e-mail</label>
+                    <input type="email" name="email" id="id_mail" placeholder="abcde@mail.com" required autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label for="id_pass">Mot de passe</label>
+                    <input type="password" name="password" id="id_pass" required autocomplete="current-password">
+                </div>
+                <input class="btn-primary auth-submit" type="submit" name="connect" value="Se connecter">
+            </form>
+
+            <p id="text_nouv">Vous êtes nouveau ? <a href="{{ url_for('register') }}">Créer un compte</a></p>
+        </div>
+    </main>
+</div>
 </body>
 </html>

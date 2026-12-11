@@ -1,16 +1,17 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Mon espace client{% endblock %}
 
 {% block content %}
-<div class="profile-page">
-    <header class="profile-page-header">
+<div class="page profile-page">
+    <header class="page-header profile-page-header">
         <div class="profile-page-heading">
             <h1 class="page-title">Mon espace client</h1>
             <p class="page-subtitle">Consultez les informations associées à votre profil BankUqac.</p>
         </div>
         <a href="{{ url_for('comptes') }}" class="btn-primary profile-accounts-button">
-            Voir mes comptes
+            {{ icone("comptes") }}Voir mes comptes
         </a>
     </header>
 
@@ -19,7 +20,7 @@
             {{ profil["first_name"][:1] | upper }}{{ profil["last_name"][:1] | upper }}
         </div>
         <div class="profile-identity-content">
-            <p class="profile-eyebrow">Profil client</p>
+            <p class="eyebrow profile-eyebrow">Profil client</p>
             <h2 id="profile-summary-title">
                 {{ profil["first_name"] }} {{ profil["last_name"] }}
             </h2>
@@ -64,7 +65,7 @@
 
     <section class="card profile-security-card" aria-labelledby="security-title">
         <div class="profile-security-copy">
-            <div class="profile-security-icon" aria-hidden="true"><i class="fa-solid fa-lock" style="color: #0081c7;"></i></div>
+            <div class="profile-security-icon" aria-hidden="true">{{ icone("cadenas") }}</div>
             <div class="profile-security-text">
                 <h2 class="card-title" id="security-title">Sécurité du compte</h2>
                 <p class="profile-section-description">

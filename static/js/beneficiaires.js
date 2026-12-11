@@ -48,9 +48,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Ouverture / fermeture de la modale
+    // Accessibilité : à l'ouverture, le curseur va dans le premier champ ;
+    // à la fermeture, il revient sur le bouton qui avait ouvert la modale.
+    let elementAvantModale = null;
+
     function toggleModal(show) {
         if (!modal) return;
         modal.hidden = !show;
+        if (show) {
+            elementAvantModale = document.activeElement;
+            modal.querySelector("input")?.focus();
+        } else {
+            elementAvantModale?.focus();
+        }
     }
 
     openModalBtn?.addEventListener("click", () => toggleModal(true));
@@ -59,6 +69,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     modal?.addEventListener("click", (e) => {
         if (e.target === modal) toggleModal(false);
+    });
+
+    // La touche Échap ferme la modale
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && modal && !modal.hidden) toggleModal(false);
     });
 
     addForm?.addEventListener("submit", async (e) => {

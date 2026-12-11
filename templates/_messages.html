@@ -1,0 +1,15 @@
+{#- Messages flash (succès, erreur, information), affichés en haut de la page.
+    Inclus dans base.html, connexion.html et inscription.html.
+    Une page peut choisir les messages affichés en définissant « messages_flash » (voir comptes.html). -#}
+{% from "_icones.html" import icone %}
+{% with messages = messages_flash if messages_flash is defined else get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flash-list">
+    {% for categorie, m in messages %}
+    <p class="flash flash-{{ categorie }}" role="{{ 'alert' if categorie == 'error' else 'status' }}">
+        {{ icone('erreur' if categorie == 'error' else ('succes' if categorie == 'success' else 'info')) }}<span>{{ m }}</span>
+    </p>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}

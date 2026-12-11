@@ -1,23 +1,24 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Bénéficiaires{% endblock %}
 
 {% block content %}
-<div class="beneficiaries-page">
+<div class="page beneficiaries-page">
     <div class="page-header">
         <div>
             <h1 class="page-title">Bénéficiaires</h1>
             <p class="page-subtitle">Gérez vos contacts et effectuez des virements en toute simplicité.</p>
         </div>
-        <button type="button" class="btn-primary btn-compact" id="openModalBtn">
-            + Ajouter un bénéficiaire
+        <button type="button" class="btn-primary" id="openModalBtn">
+            {{ icone("plus") }}Ajouter un bénéficiaire
         </button>
     </div>
 
     <!-- Barre de recherche -->
     <div class="card filter-bar">
         <div class="search-box">
-            <span class="search-icon">🔍</span>
+            <span class="search-icon">{{ icone("recherche") }}</span>
             <input
                     type="text"
                     id="searchInput"
@@ -26,13 +27,13 @@
                     aria-label="Rechercher un bénéficiaire"
             >
         </div>
-        <div class="beneficiary-count" id="beneficiaryCount">
+        <div class="beneficiary-count" id="beneficiaryCount" aria-live="polite">
             {{ beneficiaires | length }} bénéficiaire(s)
         </div>
     </div>
 
     <!-- Liste verticale des bénéficiaires -->
-    <section class="card beneficiaries-card">
+    <section class="card beneficiaries-card" aria-label="Liste des bénéficiaires">
         <div class="beneficiaries-list" id="beneficiariesList">
             {% for b in beneficiaires %}
             {% set clean_iban = b.iban | replace(' ', '') %}
@@ -43,12 +44,12 @@
                     data-iban-end="{{ clean_iban[-3:] | lower }}"
             >
                 <div class="beneficiary-identity">
-                    <div class="beneficiary-avatar">
+                    <div class="beneficiary-avatar" aria-hidden="true">
                         {{ b.prenom[:1] | upper }}{{ b.nom[:1] | upper }}
                     </div>
                     <div class="beneficiary-details">
                         <h2 class="beneficiary-name">{{ b.prenom }} {{ b.nom }}</h2>
-                        <span class="beneficiary-bank">{{ b.banque | default('Banque partenaire') }}</span>
+                        <span class="beneficiary-bank">{{ b.banque or 'Banque partenaire' }}</span>
                     </div>
                 </div>
 
@@ -66,7 +67,7 @@
                 </div>
 
                 <div class="beneficiary-actions">
-                    <a href="{{ url_for('virement', beneficiaire=b.id) }}" class="btn-secondary">Faire un virement</a>
+                    <a href="{{ url_for('virement', beneficiaire=b.id) }}" class="btn-secondary btn-compact">Faire un virement</a>
                 </div>
             </article>
             {% else %}
@@ -83,7 +84,7 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-header">
             <h2 id="modalTitle">Nouveau bénéficiaire</h2>
-            <button type="button" class="modal-close" id="closeModalBtn" aria-label="Fermer">✕</button>
+            <button type="button" class="modal-close" id="closeModalBtn" aria-label="Fermer">{{ icone("fermer") }}</button>
         </div>
         <form id="addBeneficiaryForm" class="modal-form" action="{{ url_for('beneficiaires') }}" method="post" data-csrf-token="{{ csrf_token() }}">
             <p id="beneficiaryFormError" class="form-error" role="alert" hidden></p>
@@ -104,7 +105,7 @@
                 <input type="text" id="banqueInput" name="banque" placeholder="Ex. BankUqac">
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" id="cancelModalBtn">Annuler</button>
+                <button type="button" class="btn-secondary btn-compact" id="cancelModalBtn">Annuler</button>
                 <button type="submit" class="btn-primary btn-compact">Enregistrer</button>
             </div>
         </form>

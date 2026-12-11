@@ -64,7 +64,8 @@ CATEGORIES_ACTU = {
     "securite": "Sécurité",
     "banque": "Vie de la banque",
 }
-ICONES_ACTU = {"carte": "💳", "epargne": "📈", "securite": "🔒", "banque": "🏛️"}
+# Icône de chaque catégorie : nom d'une icône dessinée dans templates/_icones.html
+ICONES_ACTU = {"carte": "carte", "epargne": "epargne", "securite": "bouclier", "banque": "banque"}
 NB_ACTUALITES_ACCUEIL = 3      # nombre d'actualités affichées sur la page d'accueil
 
 app = Flask(__name__)
@@ -356,7 +357,8 @@ def libelle_compte(type_compte):
 
 @app.context_processor
 def infos_utilisateur():
-    """Rend `user_name` ('Camille M') et `user_initiales` ('CM') disponibles dans TOUS les templates."""
+    """Rend `user_name` ('Camille M'), `user_prenom` ('Camille') et `user_initiales` ('CM')
+    disponibles dans TOUS les templates."""
     user_id = session.get("user_id")
     if user_id is None:
         return {}
@@ -371,6 +373,7 @@ def infos_utilisateur():
     prenom, nom = ligne["first_name"].strip(), ligne["last_name"].strip()
     return {
         "user_name": f"{prenom} {nom[:1].upper()}",
+        "user_prenom": prenom,
         "user_initiales": (prenom[:1] + nom[:1]).upper(),
     }
 
@@ -410,7 +413,7 @@ def categorie_actu(categorie):
 
 @app.template_filter("icone_actu")
 def icone_actu(categorie):
-    return ICONES_ACTU.get(categorie, "📰")
+    return ICONES_ACTU.get(categorie, "actualites")
 
 
 def nettoyer_numero_compte(numero_brut):
@@ -791,7 +794,7 @@ def conseiller():
             ajouter_rendez_vous(session["user_id"], form["motif"], form["canal"], form["date"],
                                 form["creneau"], form["message"])
             flash("Votre demande de rendez-vous a bien été envoyée. "
-                  "Un conseiller vous recontactera pour la confirmer.")
+                  "Un conseiller vous recontactera pour la confirmer.", "success")
             # Redirection après le POST : actualiser la page ne renvoie pas la demande une 2e fois.
             return redirect(url_for("conseiller"))
 

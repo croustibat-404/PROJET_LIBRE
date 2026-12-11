@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 
 {% block title %}Actualités{% endblock %}
 
 {% block content %}
-<div class="actualites-page">
+<div class="page actualites-page">
     <div class="page-header">
         <div>
             <h1 class="page-title">Actualités</h1>
@@ -15,16 +16,16 @@
         {% for a in actualites %}
         <article class="card actu-card">
             <div class="actu-header">
-                <div class="actu-meta">
-                    <span class="actu-categorie">{{ a["category"] | categorie_actu }}</span>
-                    <span class="actu-date">{{ a["published_at"] | date_fr }}</span>
-                </div>
+                <span class="actu-categorie">{{ icone(a["category"] | icone_actu) }}{{ a["category"] | categorie_actu }}</span>
+                <span class="actu-date">{{ a["published_at"] | date_fr }}</span>
             </div>
             <h2 class="actu-titre">
                 <a href="{{ url_for('actualite', actualite_id=a['id']) }}">{{ a["title"] }}</a>
             </h2>
             <p class="actu-resume">{{ a["summary"] }}</p>
-            <a href="{{ url_for('actualite', actualite_id=a['id']) }}" class="actu-lien">Lire la suite →</a>
+            <a href="{{ url_for('actualite', actualite_id=a['id']) }}" class="link-arrow actu-lien">
+                Lire la suite<span class="sr-only"> : {{ a["title"] }}</span> {{ icone("fleche-droite") }}
+            </a>
         </article>
         {% else %}
         <div class="card empty-state">

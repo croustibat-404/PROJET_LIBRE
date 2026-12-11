@@ -1,57 +1,114 @@
+{% from "_icones.html" import icone -%}
+{#- Menu du site : (route, libellé, icône, routes qui rendent le lien actif, présent dans la barre mobile).
+    Les liens absents de la barre mobile sont regroupés dans son menu « Plus ». -#}
+{%- set menu = [
+    ("accueil", "Accueil", "accueil", ["accueil"], true),
+    ("comptes", "Comptes", "comptes", ["comptes", "plafonds"], true),
+    ("virement", "Virement", "virement", ["virement"], true),
+    ("beneficiaires", "Bénéficiaires", "beneficiaires", ["beneficiaires"], false),
+    ("conseiller", "Conseiller", "conseiller", ["conseiller"], true),
+    ("actualites", "Actualités", "actualites", ["actualites", "actualite"], false),
+    ("profil", "Espace client", "profil", ["profil", "modifier_mot_de_passe"], false),
+] -%}
+{%- set page = request.endpoint -%}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#007461">
     <title>BankUqac - {% block title %}Espace Client{% endblock %}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
 <header class="topbar">
-    <div class="logo">BankUqac</div>
+    <a class="logo" href="{{ url_for('accueil') }}" aria-label="BankUqac, retour à l'accueil">
+        <img class="logo-mark" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="40" height="40">
+        <span class="logo-text">Bank<span>Uqac</span></span>
+    </a>
     <div class="user-profile">
         {% if session.get("user_id") %}
-        <span class="user-name">{{ user_name | default('Client') }}</span>
-        <div class="avatar">{{ user_initiales | default('?') }}</div>
+        <div class="user-identity">
+            <div class="avatar" aria-hidden="true">{{ user_initiales | default('?') }}</div>
+            <span class="user-name">{{ user_name | default('Client') }}</span>
+        </div>
         <form action="{{ url_for('logout') }}" method="post" class="logout-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn-logout">Se déconnecter</button>
+            <button type="submit" class="btn-logout">
+                {{ icone("deconnexion") }}<span class="btn-logout-text">Se déconnecter</span>
+            </button>
         </form>
         {% else %}
-        <a href="{{ url_for('login') }}" class="btn-login">Connexion</a>
+        <a href="{{ url_for('register') }}" class="btn-secondary btn-compact btn-register">Ouvrir un compte</a>
+        <a href="{{ url_for('login') }}" class="btn-primary btn-compact btn-login">Se connecter</a>
         {% endif %}
     </div>
 </header>
 
 <div class="app-layout">
     <aside class="sidebar">
-        <nav class="nav-menu">
-            <a href="{{ url_for('accueil') }}" class="nav-item {% if active_page == 'accueil' %}active{% endif %}">
-                <span>Accueil</span>
+        <nav class="nav-menu" aria-label="Menu principal">
+            {% for route, libelle, nom_icone, routes, onglet in menu %}
+            {% set actif = page in routes %}
+            <a href="{{ url_for(route) }}" class="nav-item{% if actif %} active{% endif %}"{% if actif %} aria-current="page"{% endif %}>
+                {{ icone(nom_icone) }}<span>{{ libelle }}</span>
             </a>
-            <a href="{{ url_for('profil') }}" class="nav-item {% if active_page == 'espace' %}active{% endif %}">
-                <span>Espace client</span>
-            </a>
-            <a href="{{ url_for('comptes') }}" class="nav-item {% if active_page == 'cartes' %}active{% endif %}">
-                <span>Comptes</span>
-            </a>
-            <a href="{{ url_for('beneficiaires') }}" class="nav-item {% if active_page == 'beneficiaires' %}active{% endif %}">
-                <span>Bénéficiaires</span>
-            <a href="{{ url_for('conseiller') }}" class="nav-item {% if active_page == 'conseiller' %}active{% endif %}">
-                <span>Conseiller</span>
-            </a>
-            <a href="{{ url_for('actualites') }}" class="nav-item {% if active_page == 'actualites' %}active{% endif %}">
-                <span>Actualités</span>
-            </a>
+            {% endfor %}
         </nav>
     </aside>
 
-    <main class="main-content">
-        {% for m in get_flashed_messages() %}<p class="flash">{{ m }}</p>{% endfor %}
-        {% block content %}{% endblock %}
+    <main class="main-content" id="contenu" tabindex="-1">
+        <div class="contenu">
+            {% block messages %}{% include "_messages.html" %}{% endblock %}
+            {% block content %}{% endblock %}
+        </div>
+
+        <footer class="site-footer">
+            <p class="footer-mention">
+                <strong>BankUqac</strong> est une banque fictive, réalisée dans le cadre d'un projet universitaire à l'UQAC.
+            </p>
+            <nav class="footer-links" aria-label="Liens utiles">
+                <a href="{{ url_for('actualites') }}">Actualités</a>
+                <a href="{{ url_for('conseiller') }}">Contacter un conseiller</a>
+                <a href="{{ url_for('profil') }}">Espace client</a>
+            </nav>
+            <p class="footer-securite">
+                {{ icone("bouclier") }}<span>BankUqac ne vous demandera jamais votre mot de passe.</span>
+            </p>
+        </footer>
     </main>
 </div>
+
+{# Barre d'onglets en bas de l'écran, affichée seulement sur mobile (voir le CSS) #}
+{%- set ns = namespace(plus_actif=false) %}
+{%- for route, libelle, nom_icone, routes, onglet in menu if not onglet and page in routes %}{% set ns.plus_actif = true %}{% endfor %}
+<nav class="tabbar" aria-label="Menu mobile">
+    {% for route, libelle, nom_icone, routes, onglet in menu if onglet %}
+    {% set actif = page in routes %}
+    <a href="{{ url_for(route) }}" class="tabbar-item{% if actif %} active{% endif %}"{% if actif %} aria-current="page"{% endif %}>
+        <span class="tabbar-icon">{{ icone(nom_icone) }}</span><span>{{ libelle }}</span>
+    </a>
+    {% endfor %}
+    <details class="tabbar-plus">
+        <summary class="tabbar-item{% if ns.plus_actif %} active{% endif %}">
+            <span class="tabbar-icon">{{ icone("menu") }}</span><span>Plus</span>
+        </summary>
+        <div class="tabbar-menu">
+            {% for route, libelle, nom_icone, routes, onglet in menu if not onglet %}
+            {% set actif = page in routes %}
+            <a href="{{ url_for(route) }}" class="tabbar-menu-item{% if actif %} active{% endif %}"{% if actif %} aria-current="page"{% endif %}>
+                {{ icone(nom_icone) }}<span>{{ libelle }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </details>
+</nav>
 </body>
 </html>
